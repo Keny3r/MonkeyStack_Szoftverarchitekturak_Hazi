@@ -60,7 +60,7 @@ flowchart LR
   | Rendszerszintű (a WPF alapértelmezése) | osztás a rendszer DPI-jével / 96 |
   | Monitoronkénti (PerMonitorV2) | osztás a kurzor alatti monitor DPI-jével / 96 |
 
-  Ha a DPI nem kérdezhető le, a váltószám 1,0. Mivel a kód a folyamat beállításához igazodik, a DPI-manifestről szóló döntéstől függetlenül helyes.
+  Ha a DPI nem kérdezhető le, a váltószám 1,0. A kód a folyamat beállításához igazodik, így bármelyik DPI-manifest mellett helyes. **A manifestet nem kapcsoljuk át**, marad a WPF alapértelmezése, vagyis a rendszerszintű tudatosság (az OS motor felelősének döntése, [#19 review](https://github.com/Keny3r/MonkeyStack_Szoftverarchitekturak_Hazi/pull/19); ezzel lezárult a [platform-javaslatban](../os_event_engine/platform_provider_proposal.md#0-döntések) nyitva hagyott kérdés).
 - **Elsődleges gomb** (**döntés**): ha a Windowsban fel vannak cserélve az egérgombok (balkezes beállítás), a jobb gomb ragadja meg a karaktert. A `GetAsyncKeyState` ugyanis a fizikai gombot adja, nem az elsődlegeset.
 - Ha a kurzor helye nem kérdezhető le (pl. zárolt asztal), a legutóbbi ismert helyet adjuk, hogy húzás közben ne ugorjon el a karakter (**döntés**).
 
@@ -71,13 +71,15 @@ flowchart LR
 A fizika, a platformok és a kurzor képernyő-koordinátában (DIP) vannak, a WPF `Canvas` viszont az ablak bal-felső sarkától számol. Az overlay ablak az összes monitort lefedi (**terv**), így a bal-felső sarka a virtuális képernyő sarka, ami a fő monitortól balra vagy fölötte lévő monitornál negatív.
 
 - Az ablak helye és mérete a monitorok teljes területének befoglaló téglalapja, a tálcát is beleértve (`OverlayLayout.FromScreens`). A monitorokat a platform-szolgáltatótól vesszük (`PlatformSnapshot.Screens`), nem a WPF `SystemParameters` értékeiből, így ugyanazzal a DPI-szabállyal kerülnek DIP-be, mint a platformok (**döntés**).
-- **Az eltolást a host a Canvasra teszi** egy `TranslateTransform(-Left, -Top)` formájában (**döntés**). Így a renderelő továbbra is képernyő-koordinátában rajzolhat (a talppontból számolt bal-felső sarokba, [MVC terv](../mvc_architecture.md#view-réteg-1)), és a fizikának, valamint az egérnek sem kell átváltania.
+- **Az eltolást a host a Canvasra teszi** egy `TranslateTransform(-Left, -Top)` formájában (**döntés**, a Karakter motor felelőse a [#19 review](https://github.com/Keny3r/MonkeyStack_Szoftverarchitekturak_Hazi/pull/19)-ban jóváhagyta). Így a renderelő továbbra is képernyő-koordinátában rajzolhat (a talppontból számolt bal-felső sarokba, [MVC terv](../mvc_architecture.md#view-réteg-1)), a `CharacterRenderer`-hez nem kell nyúlni, és a fizikának, valamint az egérnek sem kell átváltania.
 
 ---
 
 ## Overlay ablak
 
-A host egy kapott, még meg nem jelenített WPF ablakot állít be, saját ablakot nem hoz létre (**döntés**). Így a bekötéskor eldönthető, melyik ablakot kapja. Az átlátszóság csak megjelenítés előtt állítható, ezért későn átadott ablaknál érthető hibát ad.
+A host egy kapott, még meg nem jelenített WPF ablakot állít be, saját ablakot nem hoz létre (**döntés**). Az átlátszóság csak megjelenítés előtt állítható, ezért későn átadott ablaknál érthető hibát ad.
+
+**A host a `MainWindow`-t kapja** (a Karakter motor felelősének döntése, [#19 review](https://github.com/Keny3r/MonkeyStack_Szoftverarchitekturak_Hazi/pull/19)). A bekötés az integrációs PR feladata: az `App.xaml`-ből kikerül a `StartupUri`, az `OnStartup` a `Show()` előtt példányosítja a `MainWindow`-t, majd rákötjük az `OverlayWindowHost`-ot és a `RenderManager`-t.
 
 | Beállítás | Miért |
 |---|---|
@@ -119,7 +121,9 @@ A karakteren kívül a kattintásnak az alatta lévő ablakokhoz kell jutnia (**
 
 ## Ismert korlátok
 
-- **Eltérő DPI-jű monitorok:** a platform-szolgáltató minden monitort a saját DPI-jével vált DIP-re, egyetlen WPF ablak viszont egyetlen DPI-vel rajzol. Vegyes DPI-jű többmonitoros gépen ezért a „másik” monitoron a karakter rajza és a platformok nem feltétlenül kerülnek fedésbe. Azonos DPI-jű monitoroknál pontos. A pontos viselkedést két eltérő skálázású monitorral, futó alkalmazásban kell ellenőrizni.
+- **Eltérő DPI-jű monitorok:** a platform-szolgáltató minden monitort a saját DPI-jével vált DIP-re, egyetlen WPF ablak viszont egyetlen DPI-vel rajzol. Vegyes DPI-jű többmonitoros gépen ezért a „másik” monitoron a karakter rajza és a platformok nem feltétlenül kerülnek fedésbe. Azonos DPI-jű monitoroknál pontos.
+  - Az OS motor oldalán is van ide tartozó korlát: rendszerszintű DPI-módban a DWM keret fizikai pixelt ad, így eltérő skálázású második monitoron a platformok helye is eltérhet.
+  - **Döntés** ([#19 review](https://github.com/Keny3r/MonkeyStack_Szoftverarchitekturak_Hazi/pull/19), mindkét érintett felelős): most nem írjuk át többablakosra, mert a többi csapatot is érintheti. Egyelőre egy monitoron tesztelünk; ha lesz két eltérő skálázású monitor, közösen kipróbáljuk, és a probléma pontos ismeretében döntünk ([Továbbfejlesztési lehetőségek](#továbbfejlesztési-lehetőségek)).
 
 ---
 
@@ -133,7 +137,9 @@ A tesztek a natív hívásokat hamis forrással (`FakeNativeInputSource`, `FakeS
 | `OverlayLayoutTests` | Egy monitor, a fő monitortól balra és fölötte lévő monitor, az átváltás oda-vissza. |
 | `OverlayWindowHostTests` | Az ablakbeállítások, a saját Canvas, az elhelyezés és a Canvas eltolása két monitornál, monitorváltozás, a virtuális képernyő mint tartalék, leiratkozás. |
 
-Unit teszttel nem ellenőrizhető, futó alkalmazásban kell kipróbálni: a natív stílusok (Alt-Tab, fókusz), a kattintás-áteresztés és a vegyes DPI.
+**Futó alkalmazásban ellenőrizve** (az OS motor felelőse, ideiglenes indítóval, a repóba nem került belőle semmi; [#19 review](https://github.com/Keny3r/MonkeyStack_Szoftverarchitekturak_Hazi/pull/19)): két azonos skálázású monitoron a karakter a bal oldali, negatív koordinátájú monitoron sétált, egérrel át lehetett húzni a főmonitorra, és ott ablakperemen landolt.
+
+**Még nincs ellenőrizve futó alkalmazásban** (unit teszttel nem ellenőrizhető): a natív stílusok (Alt-Tab, fókusz), a kattintás-áteresztés és a vegyes DPI. Ezeket az integrációs PR után, a bekötött alkalmazásban érdemes kipróbálni.
 
 ---
 
