@@ -1,4 +1,6 @@
 using System.Windows;
+using CharacterEngine.Rendering;
+using CharacterEngine.Windowing;
 using ConfigurationEngine;
 using MonkeyStack.Core.Character;
 using MonkeyStack.Core.Configuration;
@@ -18,13 +20,23 @@ public partial class App : Application
 {
     public OsEventNotifier SharedOsEventNotifier { get; } = new();
 
-    /// <summary>A közös léptető: ennek ütemére lépnek az animációk (és később a Karakter fizikája is).</summary>
+    /// <summary>A közös léptető: ennek ütemére lépnek az animációk és a Karakter fizikája.</summary>
     public FrameLoop SharedFrameLoop { get; } = new();
 
     public OsEventMonitorService SharedOsMonitorService { get; }
     public IConfigurationService SharedConfigurationService { get; }
     public CharacterEventCoordinator SharedCoordinator { get; }
-    public ICharacterPhysicsModel SharedPhysicsModel { get; } = new CharacterPhysicsModel();
+    public ICharacterPhysicsModel SharedPhysicsModel => _physicsModel;
+
+    /// <summary>
+    /// A fizika konkrét típusként a kezdőpozíció beállításához (<see cref="CharacterPhysicsModel.SetPosition"/>).
+    /// A szabály szerint indulás után csak a <see cref="RenderManager"/> éri el (docs/character_engine/physics.md, "Szálkezelés").
+    /// </summary>
+    private readonly CharacterPhysicsModel _physicsModel = new();
+
+    // A Karakter View részei: az OnStartup hozza létre őket, az OnExit dobja el.
+    private OverlayWindowHost? _overlayHost;
+    private RenderManager? _renderManager;
 
     /// <summary>
     /// A Konfigurációs motor szolgáltatása konkrét típusként: a host a többi interfészét (<see cref="IPollingSettingsProvider"/>
@@ -55,6 +67,8 @@ public partial class App : Application
         SharedOsMonitorService.UsePollingSettings(_configurationService);
         SharedOsMonitorService.Start(); // a UI szál SynchronizationContext-jére küldi az eseményeket
 
+        StartCharacterView();
+
         try
         {
             // A betöltés végéig a Karakter nem kap animációt; utána a ConfigurationChanged frissíti a koordinátort.
@@ -71,13 +85,43 @@ public partial class App : Application
     }
 
     /// <summary>
+    /// A Karakter View bekötése (docs/character_engine/overlay_window.md, "Overlay ablak"): a <see cref="MainWindow"/>-t
+    /// a megjelenítése előtt az <see cref="OverlayWindowHost"/>-nak adjuk, a <see cref="RenderManager"/> pedig a közös
+    /// léptető ütemére lépteti a fizikát, és a host Canvasára rajzol.
+    /// </summary>
+    private void StartCharacterView()
+    {
+        var platforms = SharedOsMonitorService.Platforms;
+        var mainWindow = new MainWindow(SharedCoordinator, _physicsModel);
+        _overlayHost = new OverlayWindowHost(mainWindow, platforms);
+
+        // A kezdőpozíciót a léptetőhöz kötés előtt állítjuk be, mert utána csak a RenderManager nyúlhat a fizikához.
+        // A fő monitor munkaterületének teteje, középen: innen leesik az alatta lévő ablakperemre vagy a tálcára.
+        var workArea = SystemParameters.WorkArea;
+        _physicsModel.SetPosition(workArea.Left + (workArea.Width / 2), workArea.Top);
+
+        _renderManager = new RenderManager(
+            _physicsModel,
+            SharedCoordinator,
+            mainWindow.Renderer,
+            platforms,
+            _overlayHost.GetInput);
+        _renderManager.AttachToRendering(_overlayHost.Canvas);
+        _renderManager.AttachToFrameLoop(SharedFrameLoop);
+
+        _overlayHost.Show();
+    }
+
+    /// <summary>
     /// A motorok leállítása fordított függőségi sorrendben: előbb az ütemet adó léptető (ne fusson több ütem a
-    /// leállított szolgáltatásokon), aztán az OS motor (ne jöjjön több esemény a koordinátorba, amely a Konfigurációs
-    /// motort kérdezi), végül a Konfigurációs motor.
+    /// leállított szolgáltatásokon), aztán a Karakter View, az OS motor (ne jöjjön több esemény a koordinátorba, amely
+    /// a Konfigurációs motort kérdezi), végül a Konfigurációs motor.
     /// </summary>
     protected override void OnExit(ExitEventArgs e)
     {
         SharedFrameLoop.Dispose();
+        _renderManager?.Dispose();
+        _overlayHost?.Dispose();
         SharedOsMonitorService.Dispose();
         _configurationService.Dispose();
         base.OnExit(e);

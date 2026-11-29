@@ -1,8 +1,6 @@
 using System.Windows;
-using System.Windows.Controls;
 using CharacterEngine.Rendering;
 using ConfigurationEngine;
-using MonkeyStack.Core.Animation;
 using MonkeyStack.Core.Character;
 using MonkeyStack.Core.Events;
 using MonkeyStack.Core.Timing;
@@ -11,8 +9,9 @@ namespace CharacterEngine;
 
 /// <summary>
 /// A Karakter (Screenmate) View ablaka.
-/// Feladata a karakter és overlay-ei megjelenítésének összefogása, a renderelést az <see cref="ICharacterRenderer"/> végzi
-/// a fizikai modell alsó-középső (X, Y) logikai pontja alapján.
+/// Az <c>App</c> a megjelenítése előtt átadja az <c>OverlayWindowHost</c>-nak, amely átlátszó, mindig legfelül lévő
+/// ablakká teszi, és saját Canvast tesz bele. A kirajzolást a <c>RenderManager</c> végzi a <see cref="Renderer"/>-rel,
+/// a szálbiztos pillanatképből (docs/character_engine/overlay_window.md, docs/character_engine/physics.md "Szálkezelés").
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -34,22 +33,5 @@ public partial class MainWindow : Window
         Physics = physicsModel ?? new CharacterPhysicsModel();
         Renderer = renderer ?? new CharacterRenderer();
         InitializeComponent();
-    }
-
-    /// <summary>
-    /// Kirajzolja a karakter aktuális mozgás-animációját és az összes aktív overlay animációt a megadott Canvas-ra.
-    /// </summary>
-    public void RenderCharacter(Canvas targetCanvas)
-    {
-        ArgumentNullException.ThrowIfNull(targetCanvas);
-
-        var snapshot = new CharacterRenderSnapshot(
-            Physics.X,
-            Physics.Y,
-            Physics.IsFacingLeft,
-            Coordinator.CurrentMovementAnimation,
-            Coordinator.CurrentOverlayAnimations);
-
-        Renderer.Render(targetCanvas, snapshot);
     }
 }
