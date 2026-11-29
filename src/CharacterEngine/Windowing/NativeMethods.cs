@@ -91,4 +91,9 @@ internal static class NativeMethods
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
     private static extern int SetWindowLong32(IntPtr hWnd, int index, int value);
+
+    /// <summary>A <c>Bitmap.GetHicon</c>-nal létrehozott ikon felszabadítása (a tálcaikonhoz).</summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool DestroyIcon(IntPtr hIcon);
 }

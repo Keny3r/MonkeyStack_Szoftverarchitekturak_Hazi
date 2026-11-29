@@ -37,6 +37,11 @@ public partial class App : Application
     // A Karakter View részei: az OnStartup hozza létre őket, az OnExit dobja el.
     private OverlayWindowHost? _overlayHost;
     private RenderManager? _renderManager;
+    private TrayMenu? _trayMenu;
+
+    // A tálcamenüből nyitott ablakok: mindkettőből egyszerre legfeljebb egy van nyitva.
+    private ConfigurationEngine.MainWindow? _configurationWindow;
+    private OsEventEngine.MainWindow? _osEventWindow;
 
     /// <summary>
     /// A Konfigurációs motor szolgáltatása konkrét típusként: a host a többi interfészét (<see cref="IPollingSettingsProvider"/>
@@ -68,6 +73,17 @@ public partial class App : Application
         SharedOsMonitorService.Start(); // a UI szál SynchronizationContext-jére küldi az eseményeket
 
         StartCharacterView();
+
+        // Az alkalmazás egyetlen belépési pontja: az overlay ablak nincs a tálcán, és nem kap fókuszt. A kilépés csak
+        // innen indul (az App.xaml-ben ShutdownMode="OnExplicitShutdown").
+        // Az ikon a karakter egy szállított képkockája (a Konfigurációs motor assets mappájából), hogy a tálcán felismerhető legyen.
+        _trayMenu = new TrayMenu(
+            openSettings: () => OpenConfigurationWindow(),
+            openOsTest: () => OpenOsEventWindow(),
+            exit: ExitApplication,
+            iconImagePath: System.IO.Path.Combine(AppContext.BaseDirectory, "assets", "movement", "idle", "frame1.png"));
+        _trayMenu.Show();
+        _trayMenu.ShowStartupHint();
 
         try
         {
@@ -119,6 +135,7 @@ public partial class App : Application
     /// </summary>
     protected override void OnExit(ExitEventArgs e)
     {
+        _trayMenu?.Dispose();
         SharedFrameLoop.Dispose();
         _renderManager?.Dispose();
         _overlayHost?.Dispose();
@@ -129,21 +146,55 @@ public partial class App : Application
 
     /// <summary>
     /// Megnyitja a Konfigurációs ablakot a közös szolgáltatással, annak <see cref="IConfigurationEditor"/> homlokzatán át.
+    /// Ha már nyitva van, előtérbe hozza (két szerkesztő ablak egymás módosításait írná felül).
     /// </summary>
     public ConfigurationEngine.MainWindow OpenConfigurationWindow()
     {
+        if (_configurationWindow is { } open)
+        {
+            open.Activate();
+            return open;
+        }
+
         var window = new ConfigurationEngine.MainWindow((IConfigurationEditor)_configurationService);
+        window.Closed += (_, _) => _configurationWindow = null;
+        _configurationWindow = window;
         window.Show();
         return window;
     }
 
     /// <summary>
     /// Megnyitja az OS Esemény (és Mock tesztelő) ablakot a közös memóriabeli OsEventMonitorService példánnyal.
+    /// Ha már nyitva van, előtérbe hozza.
     /// </summary>
     public OsEventEngine.MainWindow OpenOsEventWindow()
     {
+        if (_osEventWindow is { } open)
+        {
+            open.Activate();
+            return open;
+        }
+
         var window = new OsEventEngine.MainWindow(SharedOsMonitorService);
+        window.Closed += (_, _) => _osEventWindow = null;
+        _osEventWindow = window;
         window.Show();
         return window;
+    }
+
+    /// <summary>
+    /// Kilépés a tálcamenüből. Ha a konfigurációs ablak nyitva van, előbb azt zárjuk be, hogy a nem mentett
+    /// módosításokra rákérdezhessen. Ha ehhez a felhasználó döntése kell (az ablak a kérdés idejére nyitva marad),
+    /// most nem lépünk ki: a döntés után a Kilépés újra választható, így módosítás nem vész el észrevétlenül.
+    /// </summary>
+    private void ExitApplication()
+    {
+        _configurationWindow?.Close();
+        if (_configurationWindow is not null)
+        {
+            return;
+        }
+
+        Shutdown();
     }
 }
