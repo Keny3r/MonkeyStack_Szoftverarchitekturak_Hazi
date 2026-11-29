@@ -136,8 +136,8 @@ A sétasebesség és a gravitáció a Konfigurációs motor `CharacterSettings` 
 A `PhysicsEngine`-nek nincs állapota, a paraméterei megváltoztathatatlanok, ezért zár nélkül, bármelyik szálról hívható.
 
 A szabályból következik:
-1. A pozíció beállítása (`SetPosition`) sem történhet a futó léptető (`IFrameLoop`) mellett, mert egy éppen futó lépés felülírhatja. A kezdőpozíciót a `RenderManager` léptetőhöz kötése **előtt** kell beállítani.
-2. A [`MainWindow.RenderCharacter`](../../src/CharacterEngine/MainWindow.xaml.cs) zár nélkül olvassa a fizika tulajdonságait, ami ellentmond a szabálynak. Ma semmi nem hívja; az integrációnál törölni kell, vagy a pillanatképből kell olvasnia.
+1. A pozíció beállítása (`SetPosition`) sem történhet a futó léptető (`IFrameLoop`) mellett, mert egy éppen futó lépés felülírhatja. A kezdőpozíciót a `RenderManager` léptetőhöz kötése **előtt** kell beállítani; az [alkalmazás host](./app_host.md) így indít.
+2. A `MainWindow` korábbi `RenderCharacter` metódusa zár nélkül olvasta a fizikát; az integrációnál kikerült, a kirajzolást a `RenderManager` végzi a pillanatképből.
 
 ---
 

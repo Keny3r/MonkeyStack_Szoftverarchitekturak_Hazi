@@ -79,7 +79,7 @@ A fizika, a platformok és a kurzor képernyő-koordinátában (DIP) vannak, a W
 
 A host egy kapott, még meg nem jelenített WPF ablakot állít be, saját ablakot nem hoz létre (**döntés**). Az átlátszóság csak megjelenítés előtt állítható, ezért későn átadott ablaknál érthető hibát ad.
 
-**A host a `MainWindow`-t kapja** (a Karakter motor felelősének döntése, [#19 review](https://github.com/Keny3r/MonkeyStack_Szoftverarchitekturak_Hazi/pull/19)). A bekötés az integrációs PR feladata: az `App.xaml`-ből kikerül a `StartupUri`, az `OnStartup` a `Show()` előtt példányosítja a `MainWindow`-t, majd rákötjük az `OverlayWindowHost`-ot és a `RenderManager`-t.
+**A host a `MainWindow`-t kapja** (a Karakter motor felelősének döntése, [#19 review](https://github.com/Keny3r/MonkeyStack_Szoftverarchitekturak_Hazi/pull/19)). A bekötés megtörtént: az `App.xaml`-ben nincs `StartupUri`, az `OnStartup` a `Show()` előtt példányosítja a `MainWindow`-t, majd rákötjük az `OverlayWindowHost`-ot és a `RenderManager`-t ([Alkalmazás host](./app_host.md)).
 
 | Beállítás | Miért |
 |---|---|
