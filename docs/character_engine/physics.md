@@ -131,11 +131,13 @@ A sétasebesség és a gravitáció a Konfigurációs motor `CharacterSettings` 
 
 ## Szálkezelés
 
-A fizika (`CharacterPhysicsModel`, `MovementStateMachine`) **szándékosan nem szálbiztos**. Helyesen azért működik, mert ma egyedül a `RenderManager` hívja, a saját zárja (`lock (_syncRoot)`) alatt, a UI szál pedig csak a [`CharacterRenderSnapshot`](../../src/CharacterEngine/Rendering/CharacterRenderSnapshot.cs) pillanatképet olvassa. A `PhysicsEngine`-nek nincs állapota, a paraméterei megváltoztathatatlanok, ezért zár nélkül, bármelyik szálról hívható.
+**Szabály** (a Karakter motor felelőseinek döntése, [#18 review](https://github.com/Keny3r/MonkeyStack_Szoftverarchitekturak_Hazi/pull/18)): a fizikát (`CharacterPhysicsModel`, `MovementStateMachine`) **kizárólag a `RenderManager`** éri el, a saját zárja (`lock (_syncRoot)`) alatt. A fizikába nem kerül külön zár, ezért az **szándékosan nem szálbiztos**. A UI szál csak a [`CharacterRenderSnapshot`](../../src/CharacterEngine/Rendering/CharacterRenderSnapshot.cs) pillanatképet olvassa.
 
-Ez a felosztás jelenleg a kód felépítéséből következik, külön szabály nem rögzíti. Két helyen sérülhet:
-1. A pozíció beállítása (`SetPosition`), miközben a léptető (`IFrameLoop`) már fut: egy éppen futó lépés felülírhatja. Ezért a kezdőpozíciót a léptető bekötése előtt kell beállítani.
-2. A [`MainWindow.RenderCharacter`](../../src/CharacterEngine/MainWindow.xaml.cs) zár nélkül olvassa a fizika tulajdonságait. Ma semmi nem hívja.
+A `PhysicsEngine`-nek nincs állapota, a paraméterei megváltoztathatatlanok, ezért zár nélkül, bármelyik szálról hívható.
+
+A szabályból következik:
+1. A pozíció beállítása (`SetPosition`) sem történhet a futó léptető (`IFrameLoop`) mellett, mert egy éppen futó lépés felülírhatja. A kezdőpozíciót a `RenderManager` léptetőhöz kötése **előtt** kell beállítani.
+2. A [`MainWindow.RenderCharacter`](../../src/CharacterEngine/MainWindow.xaml.cs) zár nélkül olvassa a fizika tulajdonságait, ami ellentmond a szabálynak. Ma semmi nem hívja; az integrációnál törölni kell, vagy a pillanatképből kell olvasnia.
 
 ---
 
@@ -166,6 +168,7 @@ A tesztek csak publikus viselkedést ellenőriznek (pozíció, állapot, irány)
 
 ## Továbbfejlesztési lehetőségek
 
+- **Kurzorkövetés:** a [README](../../README.md#karakter-megjelenítése-és-képernyőszintű-viselkedése) követelményként írja („Egérkurzor követése, utánafordulás”), az MVC állapotgép viszont nem tartalmazza, ezért nincs megvalósítva. A [#18 review](https://github.com/Keny3r/MonkeyStack_Szoftverarchitekturak_Hazi/pull/18) döntése szerint akkor vesszük elő, ha minden mással kész vagyunk (pl. Idle-ben a karakter a kurzor felé fordul, ha az ugyanazon a platformon van).
 - **Felugrás takaráskor:** ha egy elé húzott ablak kitakarja a platformot, a karakter leesés helyett felkerülhetne az elülső ablak tetejére (az csak egy karakternyivel van feljebb). Az egyszerű változat csak a mi kódunkat érinti; egy saját ugró animációhoz új mozgásállapot kellene a Core-ba és a Konfigurációs motorba.
 - **Dobás:** elengedéskor a karakter vihetné tovább a húzás lendületét. Ehhez vízszintes sebesség kellene a fizikába.
 - **Állítható fizikai paraméterek:** az `IConfigurationService` kiadhatná a sétasebességet és a gravitációt; ez Core-módosítás, egyeztetni kell a Konfigurációs motor felelősével.

@@ -12,9 +12,9 @@ using MonkeyStack.Core.Character;
 /// Állapotmentesen kapja meg a látható ablakperemeket (PlatformSegment) minden tickben (~60 FPS).
 /// </summary>
 /// <remarks>
-/// Nem szálbiztos. Feltevés, amelyet még egyeztetni kell a Karakter motor másik felelősével: az <see cref="Update"/>-et és a
+/// Szándékosan nem szálbiztos. Szabály (docs/character_engine/physics.md, "Szálkezelés"): az <see cref="Update"/>-et és a
 /// tulajdonságokat kizárólag a <c>RenderManager</c> hívja a saját zárja alatt, a <see cref="SetPosition"/>-t pedig csak a
-/// léptető (<c>IFrameLoop</c>) bekötése előtt, vagy ugyanezen zár alatt szabad hívni.
+/// léptető (<c>IFrameLoop</c>) bekötése előtt szabad hívni.
 /// </remarks>
 public class CharacterPhysicsModel : ICharacterPhysicsModel
 {

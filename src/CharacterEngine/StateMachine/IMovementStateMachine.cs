@@ -8,7 +8,7 @@ using MonkeyStack.Core.Character;
 /// sebesség, nézési irány, időzítők); a számításokat az <see cref="Physics.IPhysicsEngine"/>-re bízza.
 /// </summary>
 /// <remarks>
-/// Nem szálbiztos. Feltevés, amelyet még egyeztetni kell a Karakter motor másik felelősével: az állapotgépet a
+/// Szándékosan nem szálbiztos. Szabály (docs/character_engine/physics.md, "Szálkezelés"): az állapotgépet a
 /// <see cref="CharacterPhysicsModel"/> homlokzaton keresztül kizárólag a <c>RenderManager</c> éri el, a saját zárja alatt,
 /// a többi szál (pl. a UI) pedig csak a <c>CharacterRenderSnapshot</c> pillanatképet olvassa.
 /// Az állapotváltásról a koordinátort nem értesíti; ezt a <c>RenderManager</c> végzi, amikor a lépés után
