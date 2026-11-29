@@ -12,6 +12,15 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- A tálcaikonhoz (NotifyIcon); a WPF-ben nincs ilyen vezérlő. -->
+    <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- A WinForms és a System.Drawing névterei ne legyenek globálisan importálva, mert ütköznek a WPF neveivel
+         (pl. Application, MessageBox, Brushes). Csak a tálcaikon fájlja hivatkozik rájuk. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 
 </Project>

@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using System.Windows;
-using System.Windows.Controls;
 using CharacterEngine.Actions;
 using CharacterEngine.Rendering;
 using CharacterEngine.Windowing;
@@ -23,120 +21,189 @@ public partial class App : Application
 {
     public OsEventNotifier SharedOsEventNotifier { get; } = new();
 
-    /// <summary>A közös léptető: ennek ütemére lépnek az animációk (és később a Karakter fizikája is).</summary>
+    /// <summary>A közös léptető: ennek ütemére lépnek az animációk és a Karakter fizikája.</summary>
     public FrameLoop SharedFrameLoop { get; } = new();
 
     public OsEventMonitorService SharedOsMonitorService { get; }
     public IConfigurationService SharedConfigurationService { get; }
     public CharacterEventCoordinator SharedCoordinator { get; }
-    public ICharacterPhysicsModel SharedPhysicsModel { get; } = new CharacterPhysicsModel();
+    public ICharacterPhysicsModel SharedPhysicsModel => _physicsModel;
 
     /// <summary>
-    /// A karakter akcióinak vezérlője a közös konfigurációval; a <c>RenderManager</c>-nek kell átadni
+    /// A karakter akcióinak vezérlője a közös konfigurációval; a <see cref="RenderManager"/> kapja meg
     /// (docs/character_engine/actions.md).
     /// </summary>
     public CharacterActionController SharedActionController { get; }
 
-    private OverlayWindowHost? _overlay;
+    /// <summary>
+    /// A fizika konkrét típusként a kezdőpozíció beállításához (<see cref="CharacterPhysicsModel.SetPosition"/>).
+    /// A szabály szerint indulás után csak a <see cref="RenderManager"/> éri el (docs/character_engine/physics.md, "Szálkezelés").
+    /// </summary>
+    private readonly CharacterPhysicsModel _physicsModel = new();
+
+    // A Karakter View részei: az OnStartup hozza létre őket, az OnExit dobja el.
+    private OverlayWindowHost? _overlayHost;
     private RenderManager? _renderManager;
+    private TrayMenu? _trayMenu;
+
+    // A tálcamenüből nyitott ablakok: mindkettőből egyszerre legfeljebb egy van nyitva.
+    private ConfigurationEngine.MainWindow? _configurationWindow;
+    private OsEventEngine.MainWindow? _osEventWindow;
+
+    /// <summary>
+    /// A Konfigurációs motor szolgáltatása konkrét típusként: a host a többi interfészét (<see cref="IPollingSettingsProvider"/>
+    /// az OS motornak, <see cref="IConfigurationEditor"/> a konfigurációs ablaknak) és az eldobását is ezen keresztül éri el
+    /// (Extension Interface minta, docs/configuration_engine/editor.md).
+    /// </summary>
+    private readonly ConfigurationService _configurationService;
 
     public App()
     {
-        var configurationService = new ConfigurationService(SharedFrameLoop);
-        SharedConfigurationService = configurationService;
-
-        // A tárolt konfiguráció betöltése (a konstruktor nem végez I/O-t). Enélkül a karakternek a következő mentésig
-        // nincs se animációja, se akciója. Elkészültekor a ConfigurationChanged frissíti a koordinátort.
-        _ = configurationService.InitializeAsync().ContinueWith(
-            t => Trace.TraceError($"A konfiguráció betöltése nem sikerült: {t.Exception}"),
-            CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted,
-            TaskScheduler.Default);
+        _configurationService = new ConfigurationService(SharedFrameLoop);
+        SharedConfigurationService = _configurationService;
         SharedFrameLoop.Start();
         SharedOsMonitorService = new OsEventMonitorService(SharedOsEventNotifier);
         SharedCoordinator = new CharacterEventCoordinator(SharedConfigurationService, SharedOsEventNotifier);
-        SharedActionController = new CharacterActionController((ICharacterActionProvider)SharedConfigurationService);
+        SharedActionController = new CharacterActionController(_configurationService);
     }
 
     /// <summary>
-    /// Ideiglenes bekötés (feat/kagylo-otter, a Karakter motor integrációs PR-jéig): a <see cref="MainWindow"/> az
-    /// átlátszó overlay ablak (<see cref="OverlayWindowHost"/>), a <see cref="RenderManager"/> a közös léptetőre lép, a
-    /// platformokat és az inaktivitást az OS motor adja. A karakteren jobb kattintással nyílik a menü (Beállítások, OS
-    /// ablak, Kilépés). Leírás: docs/character_engine/actions.md, "Kipróbálás".
+    /// A motorok indítása (Component Configurator). A koordinátor a konstruktorban már feliratkozott az OS eseményekre,
+    /// ezért az OS motor kezdeti pillanatképe nem vész el (docs/os_event_engine/plan.md, 0. fejezet).
     /// </summary>
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        var window = new MainWindow(SharedCoordinator, SharedPhysicsModel);
-        var platforms = SharedOsMonitorService.Platforms;
-        _overlay = new OverlayWindowHost(window, platforms);
+        // OS motor (M8): a mintavételezést a Konfigurációs motor adja; a betöltés után a PollingSettingsChanged
+        // eseménnyel újrakonfigurálja magát, ezért a sorrend a betöltéshez képest mindegy.
+        SharedOsMonitorService.UsePollingSettings(_configurationService);
+        SharedOsMonitorService.Start(); // a UI szál SynchronizationContext-jére küldi az eseményeket
 
-        // A képernyő közepe fölül: innen esik le az első felületre. A léptető bekötése előtt szabad (physics.md).
-        var area = SystemParameters.WorkArea;
-        if (SharedPhysicsModel is CharacterPhysicsModel model)
+        StartCharacterView();
+
+        // Az alkalmazás egyetlen belépési pontja: az overlay ablak nincs a tálcán, és nem kap fókuszt. A kilépés csak
+        // innen indul (az App.xaml-ben ShutdownMode="OnExplicitShutdown").
+        // Az ikon a karakter egy szállított képkockája (a Konfigurációs motor assets mappájából), hogy a tálcán felismerhető legyen.
+        _trayMenu = new TrayMenu(
+            openSettings: () => OpenConfigurationWindow(),
+            openOsTest: () => OpenOsEventWindow(),
+            exit: ExitApplication,
+            iconImagePath: System.IO.Path.Combine(AppContext.BaseDirectory, "assets", "movement", "idle", "frame1.png"));
+        _trayMenu.Show();
+        _trayMenu.ShowStartupHint();
+
+        try
         {
-            model.SetPosition(area.Left + (area.Width / 2), area.Top + 50);
+            // A betöltés végéig a Karakter nem kap animációt; utána a ConfigurationChanged frissíti a koordinátort.
+            await _configurationService.InitializeAsync();
         }
-
-        _renderManager = new RenderManager(
-            SharedPhysicsModel,
-            SharedCoordinator,
-            window.Renderer,
-            platforms,
-            _overlay.GetInput,
-            SharedActionController);
-        _renderManager.AttachToRendering(_overlay.Canvas);
-        _renderManager.AttachToFrameLoop(SharedFrameLoop);
-        _overlay.Canvas.ContextMenu = CreateMenu();
-
-        SharedOsMonitorService.Start();
-        _overlay.Show();
-    }
-
-    protected override void OnExit(ExitEventArgs e)
-    {
-        _renderManager?.Dispose();
-        _overlay?.Dispose();
-        SharedOsMonitorService.Dispose();
-        SharedFrameLoop.Dispose();
-        base.OnExit(e);
-    }
-
-    private ContextMenu CreateMenu()
-    {
-        var menu = new ContextMenu();
-        menu.Items.Add(MenuItem("Beállítások…", () => OpenConfigurationWindow()));
-        menu.Items.Add(MenuItem("OS események…", () => OpenOsEventWindow()));
-        menu.Items.Add(new Separator());
-        menu.Items.Add(MenuItem("Kilépés", Shutdown));
-        return menu;
-    }
-
-    private static MenuItem MenuItem(string header, Action onClick)
-    {
-        var item = new MenuItem { Header = header };
-        item.Click += (_, _) => onClick();
-        return item;
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"A konfiguráció betöltése nem sikerült, a karakter animációk nélkül fut.\n\n{ex.Message}",
+                "MonkeyStack",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     /// <summary>
-    /// Megnyitja a Konfigurációs ablakot a közös memóriabeli IConfigurationService példánnyal.
+    /// A Karakter View bekötése (docs/character_engine/overlay_window.md, "Overlay ablak"): a <see cref="MainWindow"/>-t
+    /// a megjelenítése előtt az <see cref="OverlayWindowHost"/>-nak adjuk, a <see cref="RenderManager"/> pedig a közös
+    /// léptető ütemére lépteti a fizikát, és a host Canvasára rajzol.
+    /// </summary>
+    private void StartCharacterView()
+    {
+        var platforms = SharedOsMonitorService.Platforms;
+        var mainWindow = new MainWindow(SharedCoordinator, _physicsModel);
+        _overlayHost = new OverlayWindowHost(mainWindow, platforms);
+
+        // A kezdőpozíciót a léptetőhöz kötés előtt állítjuk be, mert utána csak a RenderManager nyúlhat a fizikához.
+        // A fő monitor munkaterületének teteje, középen: innen leesik az alatta lévő ablakperemre vagy a tálcára.
+        var workArea = SystemParameters.WorkArea;
+        _physicsModel.SetPosition(workArea.Left + (workArea.Width / 2), workArea.Top);
+
+        _renderManager = new RenderManager(
+            _physicsModel,
+            SharedCoordinator,
+            mainWindow.Renderer,
+            platforms,
+            _overlayHost.GetInput,
+            SharedActionController);
+        _renderManager.AttachToRendering(_overlayHost.Canvas);
+        _renderManager.AttachToFrameLoop(SharedFrameLoop);
+
+        _overlayHost.Show();
+    }
+
+    /// <summary>
+    /// A motorok leállítása fordított függőségi sorrendben: előbb az ütemet adó léptető (ne fusson több ütem a
+    /// leállított szolgáltatásokon), aztán a Karakter View, az OS motor (ne jöjjön több esemény a koordinátorba, amely
+    /// a Konfigurációs motort kérdezi), végül a Konfigurációs motor.
+    /// </summary>
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _trayMenu?.Dispose();
+        SharedFrameLoop.Dispose();
+        _renderManager?.Dispose();
+        _overlayHost?.Dispose();
+        SharedOsMonitorService.Dispose();
+        _configurationService.Dispose();
+        base.OnExit(e);
+    }
+
+    /// <summary>
+    /// Megnyitja a Konfigurációs ablakot a közös szolgáltatással, annak <see cref="IConfigurationEditor"/> homlokzatán át.
+    /// Ha már nyitva van, előtérbe hozza (két szerkesztő ablak egymás módosításait írná felül).
     /// </summary>
     public ConfigurationEngine.MainWindow OpenConfigurationWindow()
     {
-        var window = new ConfigurationEngine.MainWindow(SharedConfigurationService);
+        if (_configurationWindow is { } open)
+        {
+            open.Activate();
+            return open;
+        }
+
+        var window = new ConfigurationEngine.MainWindow((IConfigurationEditor)_configurationService);
+        window.Closed += (_, _) => _configurationWindow = null;
+        _configurationWindow = window;
         window.Show();
         return window;
     }
 
     /// <summary>
     /// Megnyitja az OS Esemény (és Mock tesztelő) ablakot a közös memóriabeli OsEventMonitorService példánnyal.
+    /// Ha már nyitva van, előtérbe hozza.
     /// </summary>
     public OsEventEngine.MainWindow OpenOsEventWindow()
     {
+        if (_osEventWindow is { } open)
+        {
+            open.Activate();
+            return open;
+        }
+
         var window = new OsEventEngine.MainWindow(SharedOsMonitorService);
+        window.Closed += (_, _) => _osEventWindow = null;
+        _osEventWindow = window;
         window.Show();
         return window;
+    }
+
+    /// <summary>
+    /// Kilépés a tálcamenüből. Ha a konfigurációs ablak nyitva van, előbb azt zárjuk be, hogy a nem mentett
+    /// módosításokra rákérdezhessen. Ha ehhez a felhasználó döntése kell (az ablak a kérdés idejére nyitva marad),
+    /// most nem lépünk ki: a döntés után a Kilépés újra választható, így módosítás nem vész el észrevétlenül.
+    /// </summary>
+    private void ExitApplication()
+    {
+        _configurationWindow?.Close();
+        if (_configurationWindow is not null)
+        {
+            return;
+        }
+
+        Shutdown();
     }
 }
