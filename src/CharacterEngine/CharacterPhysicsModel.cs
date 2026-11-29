@@ -16,7 +16,7 @@ using MonkeyStack.Core.Character;
 /// tulajdonságokat kizárólag a <c>RenderManager</c> hívja a saját zárja alatt, a <see cref="SetPosition"/>-t pedig csak a
 /// léptető (<c>IFrameLoop</c>) bekötése előtt szabad hívni.
 /// </remarks>
-public class CharacterPhysicsModel : ICharacterPhysicsModel
+public class CharacterPhysicsModel : ICharacterPhysicsModel, IDirectableMovement
 {
     /// <summary>
     /// Sétáló módban a platform szélétől tartott távolság pixelben, ahol a karakter megfordul.
@@ -27,6 +27,12 @@ public class CharacterPhysicsModel : ICharacterPhysicsModel
     /// Landolás után ennyi ideig marad Idle állapotban a karakter, mielőtt elindulna sétálni.
     /// </summary>
     public static readonly TimeSpan IdleDuration = TimeSpan.FromSeconds(2.0);
+
+    /// <summary>Egy séta legrövidebb hossza; utána a karakter megáll, és újra tétlenkedik.</summary>
+    public static readonly TimeSpan MinWalkDuration = TimeSpan.FromSeconds(3.0);
+
+    /// <summary>Egy séta leghosszabb hossza.</summary>
+    public static readonly TimeSpan MaxWalkDuration = TimeSpan.FromSeconds(8.0);
 
     private readonly IMovementStateMachine _stateMachine;
 
@@ -52,6 +58,14 @@ public class CharacterPhysicsModel : ICharacterPhysicsModel
     public MovementState State => _stateMachine.State;
 
     public bool IsFacingLeft => _stateMachine.IsFacingLeft;
+
+    public MovementDirective Directive
+    {
+        get => _stateMachine.Directive;
+        set => _stateMachine.Directive = value;
+    }
+
+    public bool IsAtTarget => _stateMachine.IsAtTarget;
 
     /// <summary>
     /// A karakter áthelyezése (pl. a kezdőpozíció beállítása indításkor). A karakter innen esésbe kezd, nulla sebességgel.

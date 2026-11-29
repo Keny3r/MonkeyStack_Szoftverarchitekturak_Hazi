@@ -17,12 +17,17 @@ public class CharacterRenderer : ICharacterRenderer
 {
     private readonly Dictionary<IAnimation, AnimationView> _movementViews = new();
     private readonly Dictionary<IAnimation, AnimationView> _overlayViews = new();
+    private readonly Dictionary<IAnimation, AnimationView> _propViews = new();
     private Canvas? _targetCanvas;
+    private Canvas? _propLayer;
     private Canvas? _movementLayer;
     private Canvas? _overlayLayer;
 
     // A rétegek WPF elemek, ezért első használatkor (a UI szálon) jönnek létre, nem a konstruktorban:
     // a renderelőt a RenderManager bármelyik szálon példányosíthatja.
+
+    /// <summary>A kellékek rétege a karakter alatt: amikor a karakter odaér, ő takarja a kelléket. Csak a UI szálon érhető el.</summary>
+    public Canvas PropLayer => _propLayer ??= CreateLayer(zIndex: -1);
 
     /// <summary>Az alap mozgásanimáció rétege (alul). Csak a UI szálon érhető el.</summary>
     public Canvas MovementLayer => _movementLayer ??= CreateLayer(zIndex: 0);
@@ -77,11 +82,25 @@ public class CharacterRenderer : ICharacterRenderer
         }
 
         HideInactive(_overlayViews, activeOverlays);
+
+        var activeProps = new HashSet<IAnimation>();
+        foreach (var prop in snapshot.Props ?? [])
+        {
+            if (prop?.Animation is null)
+            {
+                continue;
+            }
+
+            activeProps.Add(prop.Animation);
+            DrawProp(prop);
+        }
+
+        HideInactive(_propViews, activeProps);
     }
 
     public void HideAll()
     {
-        foreach (var view in _movementViews.Values.Concat(_overlayViews.Values))
+        foreach (var view in _movementViews.Values.Concat(_overlayViews.Values).Concat(_propViews.Values))
         {
             view.Hide();
         }
@@ -89,20 +108,39 @@ public class CharacterRenderer : ICharacterRenderer
 
     public void DetachAll()
     {
-        foreach (var view in _movementViews.Values.Concat(_overlayViews.Values))
+        foreach (var view in _movementViews.Values.Concat(_overlayViews.Values).Concat(_propViews.Values))
         {
             view.Detach();
         }
 
         _movementViews.Clear();
         _overlayViews.Clear();
+        _propViews.Clear();
 
         if (_targetCanvas is not null)
         {
+            _targetCanvas.Children.Remove(PropLayer);
             _targetCanvas.Children.Remove(MovementLayer);
             _targetCanvas.Children.Remove(OverlayLayer);
             _targetCanvas = null;
         }
+    }
+
+    private void DrawProp(PropRenderItem prop)
+    {
+        // A kellékréteg csak az első kelléknél kerül a Canvas-ra, hogy kellék nélkül a felépítés változatlan maradjon.
+        if (_targetCanvas is not null && !_targetCanvas.Children.Contains(PropLayer))
+        {
+            _targetCanvas.Children.Add(PropLayer);
+        }
+
+        if (!_propViews.TryGetValue(prop.Animation, out var view))
+        {
+            view = new AnimationView(prop.Animation, PropLayer);
+            _propViews[prop.Animation] = view;
+        }
+
+        view.Draw(prop.X - (prop.Animation.GetWidth() / 2.0), prop.Y - prop.Animation.GetHeight(), false);
     }
 
     /// <summary>A rétegeket a cél Canvas-ra teszi; Canvas váltáskor előbb mindent leválaszt a régiről.</summary>

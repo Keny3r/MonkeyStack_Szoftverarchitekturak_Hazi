@@ -154,7 +154,12 @@ public sealed class SqliteConfigurationStore : IConfigurationStore
             BehaviorRules = await context.BehaviorRules.AsNoTracking().OrderBy(x => x.Id).ToListAsync(cancellationToken).ConfigureAwait(false),
             Character = await context.CharacterSettings.AsNoTracking().SingleOrDefaultAsync(x => x.Id == 1, cancellationToken).ConfigureAwait(false)
                 ?? ConfigurationDefaults.CreateCharacterSettings(),
-            MetricPollings = await context.MetricPollings.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false)
+            MetricPollings = await context.MetricPollings.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false),
+            CharacterActions = await context.CharacterActions.AsNoTracking()
+                .Include(x => x.Animations)
+                .OrderBy(x => x.Id)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false)
         };
     }
 
@@ -170,6 +175,8 @@ public sealed class SqliteConfigurationStore : IConfigurationStore
         await using var context = await OpenContextAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
+        await context.CharacterActionAnimations.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await context.CharacterActions.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await context.BehaviorRules.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await context.MovementAnimations.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await context.CharacterSettings.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
@@ -233,8 +240,32 @@ public sealed class SqliteConfigurationStore : IConfigurationStore
         context.CharacterSettings.Add(data.Character.Copy());
         context.MetricPollings.AddRange(data.MetricPollings.Select(p => p.Copy()));
 
+        // Az akciók a szabályokhoz hasonlóan: a meglévő azonosítójúak előbb, az újak utána kapnak azonosítót. A
+        // fázisanimációk az akcióval együtt kerülnek be (az EF Core a navigáción keresztül tölti ki az akció azonosítóját).
+        var newActions = new List<(CharacterAction Original, CharacterAction Entity)>();
+        foreach (var action in data.CharacterActions)
+        {
+            var entity = action.Copy();
+            foreach (var animation in entity.Animations)
+            {
+                animation.AnimationSourceId = MapSourceId(animation.AnimationSourceId);
+                animation.CharacterActionId = action.Id > 0 ? action.Id : 0;
+            }
+
+            if (action.Id <= 0)
+            {
+                entity.Id = 0;
+                newActions.Add((action, entity));
+            }
+            else
+            {
+                context.CharacterActions.Add(entity);
+            }
+        }
+
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         context.BehaviorRules.AddRange(newRules.Select(x => x.Entity));
+        context.CharacterActions.AddRange(newActions.Select(x => x.Entity));
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -257,6 +288,20 @@ public sealed class SqliteConfigurationStore : IConfigurationStore
         foreach (var movement in data.MovementAnimations)
         {
             movement.AnimationSourceId = MapSourceId(movement.AnimationSourceId);
+        }
+
+        foreach (var (original, entity) in newActions)
+        {
+            original.Id = entity.Id;
+        }
+
+        foreach (var action in data.CharacterActions)
+        {
+            foreach (var animation in action.Animations)
+            {
+                animation.CharacterActionId = action.Id;
+                animation.AnimationSourceId = MapSourceId(animation.AnimationSourceId);
+            }
         }
     }
 
@@ -352,6 +397,33 @@ public sealed class SqliteConfigurationStore : IConfigurationStore
             else
             {
                 result.BehaviorRules.Add(rule);
+            }
+        }
+
+        for (var i = 0; i < stored.CharacterActions.Count; i++)
+        {
+            var action = stored.CharacterActions[i];
+            var key = ItemKeys.For(action, i);
+            var reasons = errorsByItem[(ConfigurationItemKind.CharacterAction, key)].ToList();
+            foreach (var animation in action.Animations)
+            {
+                if (droppedSourceNames.TryGetValue(animation.AnimationSourceId, out var sourceName))
+                {
+                    reasons.Add(new ValidationError(
+                        ConfigurationItemKind.CharacterAction,
+                        key,
+                        nameof(CharacterAction.Animations),
+                        $"A(z) {animation.Phase} fázis animációs forrása („{sourceName}”) érvénytelen."));
+                }
+            }
+
+            if (reasons.Count > 0)
+            {
+                dropped.Add(new DroppedItem(ConfigurationItemKind.CharacterAction, key, action.Name, reasons));
+            }
+            else
+            {
+                result.CharacterActions.Add(action);
             }
         }
 

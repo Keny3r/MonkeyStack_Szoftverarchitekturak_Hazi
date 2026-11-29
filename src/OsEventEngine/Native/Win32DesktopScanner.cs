@@ -1,4 +1,4 @@
-namespace OsEventEngine.Native;
+﻿namespace OsEventEngine.Native;
 
 using MonkeyStack.Core.Character;
 
@@ -23,7 +23,42 @@ internal sealed class Win32DesktopScanner : IDesktopScanner
     public DesktopScene Scan()
     {
         int awareness = GetDpiAwareness();
-        return new DesktopScene(GetWindows(awareness), GetMonitors(awareness));
+        if (awareness != NativeMethods.DPI_AWARENESS_SYSTEM_AWARE)
+        {
+            return new DesktopScene(GetWindows(awareness), GetMonitors(awareness));
+        }
+
+        // Rendszerszintű módban a Windows a rendszer DPI-jétől eltérő monitorok koordinátáit (monitor, munkaterület/tálca)
+        // virtualizálja, a DWM ablakkerete viszont fizikai pixel, így eltérő felbontású/skálázású második monitoron a kettő
+        // elcsúszott (a karakter a levegőben sétált). Ezért a lekérdezés idejére a szálat monitoronként tudatosra váltjuk:
+        // minden érték fizikai pixel lesz, és egységesen a rendszer DPI-jével váltunk DIP-re, ahogy a rendszerszintű WPF
+        // overlay ablak is rajzol.
+        IntPtr previous = TrySetPerMonitorContext();
+        if (previous == IntPtr.Zero)
+        {
+            return new DesktopScene(GetWindows(awareness), GetMonitors(awareness));
+        }
+
+        try
+        {
+            return new DesktopScene(GetWindows(NativeMethods.DPI_AWARENESS_PER_MONITOR_AWARE), GetMonitors(awareness));
+        }
+        finally
+        {
+            NativeMethods.SetThreadDpiAwarenessContext(previous);
+        }
+    }
+
+    private static IntPtr TrySetPerMonitorContext()
+    {
+        try
+        {
+            return NativeMethods.SetThreadDpiAwarenessContext(NativeMethods.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return IntPtr.Zero;
+        }
     }
 
     private static List<SceneWindow> GetWindows(int awareness)

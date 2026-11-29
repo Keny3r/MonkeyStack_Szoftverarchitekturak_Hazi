@@ -19,6 +19,7 @@ public sealed class ConfigurationWindowViewModel : ObservableObject
     public const int RulesTabIndex = 1;
     public const int SourcesTabIndex = 2;
     public const int PollingTabIndex = 3;
+    public const int ActionsTabIndex = 4;
 
     private static readonly string[] StateProperties =
     [
@@ -35,6 +36,7 @@ public sealed class ConfigurationWindowViewModel : ObservableObject
         nameof(RulesTabHeader),
         nameof(SourcesTabHeader),
         nameof(PollingTabHeader),
+        nameof(ActionsTabHeader),
         nameof(HasDroppedItems),
         nameof(DatabaseWasReset),
         nameof(ErrorMessage),
@@ -89,7 +91,11 @@ public sealed class ConfigurationWindowViewModel : ObservableObject
         RulesTab = new Tabs.RulesTabViewModel(this);
         SourcesTab = new Tabs.SourcesTabViewModel(this, browser);
         PollingTab = new Tabs.PollingTabViewModel(this);
+        ActionsTab = new Tabs.ActionsTabViewModel(this);
     }
+
+    /// <summary>Az „Akciók” fül: a karakter jeleneteinek bekapcsolása és gyakorisága.</summary>
+    public Tabs.ActionsTabViewModel ActionsTab { get; }
 
     /// <summary>A „Mintavételezés” fül: a rendszeresemények lekérdezési beállításai.</summary>
     public Tabs.PollingTabViewModel PollingTab { get; }
@@ -212,6 +218,8 @@ public sealed class ConfigurationWindowViewModel : ObservableObject
 
     public string PollingTabHeader => TabHeader("Mintavételezés", PollingTabIndex);
 
+    public string ActionsTabHeader => TabHeader("Akciók", ActionsTabIndex);
+
     public bool IsBusy => _isBusy;
 
     /// <summary>A szerkesztett másolat eltér a legutóbb mentett állapottól.</summary>
@@ -241,6 +249,7 @@ public sealed class ConfigurationWindowViewModel : ObservableObject
     public static int TabOf(ConfigurationItemKind kind) => kind switch
     {
         ConfigurationItemKind.CharacterSettings or ConfigurationItemKind.MovementAnimation => CharacterTabIndex,
+        ConfigurationItemKind.CharacterAction => ActionsTabIndex,
         ConfigurationItemKind.BehaviorRule => RulesTabIndex,
         ConfigurationItemKind.AnimationSource => SourcesTabIndex,
         ConfigurationItemKind.MetricPolling => PollingTabIndex,

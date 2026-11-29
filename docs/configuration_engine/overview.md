@@ -25,3 +25,6 @@ SQLite adatbázis.
 - [Konfigurációs ablak (implementáció)](./view_implementation.md)
 - [Szerkesztő homlokzat, mintavételezés és léptetés](./editor.md)
 - [Szállított alapkarakter, overlay-ek és alapszabályok](./default_overlays.md)
+- [Akciók tárolása és validálása](./actions_schema.md)
+- [Kagyló, a tengeri vidra](./kagylo.md)
+- [„Akciók” fül](./actions_view.md)

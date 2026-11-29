@@ -58,7 +58,9 @@ public sealed class SqliteConfigurationStoreTests : IDisposable
         });
 
         // A szállított overlay-ek: forrásonként egy képsorozat-mappa és az alapértelmezett szabályok.
-        var shippedSources = ConfigurationDefaults.CreateMovementSources().Concat(ConfigurationDefaults.CreateOverlaySources());
+        var shippedSources = ConfigurationDefaults.CreateMovementSources()
+            .Concat(ConfigurationDefaults.CreateOverlaySources())
+            .Concat(KagyloDefaults.CreateSources());
         Assert.Equal(
             shippedSources.Select(s => (s.Id, s.Name, s.SourceType, s.Path)).OrderBy(s => s.Id),
             first.Data.AnimationSources.Select(s => (s.Id, s.Name, s.SourceType, s.Path)).OrderBy(s => s.Id));

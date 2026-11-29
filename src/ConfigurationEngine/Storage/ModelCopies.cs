@@ -21,7 +21,8 @@ internal static class ModelCopies
 
         // A hiányzó beállításokat a validátor jelzi, ezért a null itt megmarad.
         Character = d.Character?.Copy()!,
-        MetricPollings = d.MetricPollings.Select(p => p.Copy()).ToList()
+        MetricPollings = d.MetricPollings.Select(p => p.Copy()).ToList(),
+        CharacterActions = (d.CharacterActions ?? []).Select(a => a.Copy()).ToList()
     };
 
     public static AnimationSource Copy(this AnimationSource s) => new()
@@ -70,6 +71,28 @@ internal static class ModelCopies
         FollowCursor = c.FollowCursor
     };
 
+    public static CharacterAction Copy(this CharacterAction a) => new()
+    {
+        Id = a.Id,
+        Name = a.Name,
+        IsEnabled = a.IsEnabled,
+        Kind = a.Kind,
+        ChancePercent = a.ChancePercent,
+        CooldownSeconds = a.CooldownSeconds,
+        MinDurationSeconds = a.MinDurationSeconds,
+        MaxDurationSeconds = a.MaxDurationSeconds,
+        InactivityMinutes = a.InactivityMinutes,
+        FramesPerSecond = a.FramesPerSecond,
+        Animations = (a.Animations ?? []).Select(x => x.Copy()).ToList()
+    };
+
+    public static CharacterActionAnimation Copy(this CharacterActionAnimation x) => new()
+    {
+        CharacterActionId = x.CharacterActionId,
+        Phase = x.Phase,
+        AnimationSourceId = x.AnimationSourceId
+    };
+
     public static MetricPolling Copy(this MetricPolling p) => new()
     {
         Metric = p.Metric,
@@ -93,6 +116,13 @@ internal static class ModelCopies
         {
             rule.Name = rule.Name?.Trim() ?? string.Empty;
             rule.ExclusiveGroup = string.IsNullOrWhiteSpace(rule.ExclusiveGroup) ? null : rule.ExclusiveGroup.Trim();
+        }
+
+        data.CharacterActions ??= [];
+        foreach (var action in data.CharacterActions)
+        {
+            action.Name = action.Name?.Trim() ?? string.Empty;
+            action.Animations ??= [];
         }
     }
 
@@ -123,6 +153,18 @@ internal static class ModelCopies
             to.Name = from.Name;
             to.ExclusiveGroup = from.ExclusiveGroup;
             to.AnimationSourceId = from.AnimationSourceId;
+        }
+
+        for (var i = 0; i < saved.CharacterActions.Count; i++)
+        {
+            var (from, to) = (saved.CharacterActions[i], target.CharacterActions[i]);
+            to.Id = from.Id;
+            to.Name = from.Name;
+            for (var j = 0; j < from.Animations.Count && j < to.Animations.Count; j++)
+            {
+                to.Animations[j].CharacterActionId = from.Animations[j].CharacterActionId;
+                to.Animations[j].AnimationSourceId = from.Animations[j].AnimationSourceId;
+            }
         }
     }
 }

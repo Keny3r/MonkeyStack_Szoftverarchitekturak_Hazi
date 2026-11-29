@@ -46,9 +46,15 @@ public class MovementStateMachineTests
     /// <summary>A véletlen kezdőirány helyett ezt adja az állapotgép (a tesztek állítják).</summary>
     private bool _nextFacingLeft;
 
+    /// <summary>
+    /// A véletlen sétahossz helyett ezt adja az állapotgép. Alapértelmezetten nagyon hosszú, így a séta tesztjei nem
+    /// állnak meg közben; a Walking → Idle tesztek rövidebbre állítják.
+    /// </summary>
+    private TimeSpan _nextWalkDuration = TimeSpan.FromHours(1);
+
     public MovementStateMachineTests()
     {
-        _machine = new MovementStateMachine(new PhysicsEngine(TestSettings), () => _nextFacingLeft);
+        _machine = new MovementStateMachine(new PhysicsEngine(TestSettings), () => _nextFacingLeft, () => _nextWalkDuration);
     }
 
     private static MovementInput Input(TimeSpan deltaTime, params PlatformSegment[] platforms) =>
@@ -384,6 +390,166 @@ public class MovementStateMachineTests
 
         Assert.Equal(MovementState.Walking, _machine.State);
         Assert.True(turns >= 10, $"Csak {turns} fordulás történt.");
+    }
+
+    // --- Walking → Idle ---
+
+    [Fact]
+    public void Walking_AfterWalkDuration_StopsAndBecomesIdle()
+    {
+        _nextWalkDuration = TimeSpan.FromSeconds(1); // 10 lépés
+        StartWalking(x: 100, facingLeft: false);
+
+        StepTimes(9, Floor);
+        Assert.Equal(MovementState.Walking, _machine.State);
+
+        _machine.Step(Input(Tick, Floor));
+        Assert.Equal(MovementState.Idle, _machine.State);
+
+        // Megálláskor helyben marad.
+        double x = _machine.X;
+        _machine.Step(Input(Tick, Floor));
+        Assert.Equal(x, _machine.X);
+    }
+
+    [Fact]
+    public void Walking_AfterStopping_WaitsFullIdleDurationThenWalksAgain()
+    {
+        _nextWalkDuration = TimeSpan.FromSeconds(1);
+        StartWalking(x: 100, facingLeft: false);
+        StepTimes(10, Floor);
+        Assert.Equal(MovementState.Idle, _machine.State);
+
+        _nextFacingLeft = true;
+        StepTimes(TicksUntilWalking - 1, Floor);
+        Assert.Equal(MovementState.Idle, _machine.State);
+
+        _machine.Step(Input(Tick, Floor));
+        Assert.Equal(MovementState.Walking, _machine.State);
+        Assert.True(_machine.IsFacingLeft);
+    }
+
+    [Fact]
+    public void RandomWalkDuration_StaysWithinConfiguredRange()
+    {
+        for (int i = 0; i < 200; i++)
+        {
+            var duration = MovementStateMachine.RandomWalkDuration();
+            Assert.InRange(duration, CharacterPhysicsModel.MinWalkDuration, CharacterPhysicsModel.MaxWalkDuration);
+        }
+    }
+
+    // --- Utasítások (akciók) ---
+
+    [Fact]
+    public void Hold_WhileIdle_NeverStartsWalking()
+    {
+        LandOnFloor();
+        _machine.Directive = MovementDirective.Hold;
+
+        StepTimes(TicksUntilWalking * 3, Floor);
+
+        Assert.Equal(MovementState.Idle, _machine.State);
+        Assert.Equal(50.0, _machine.X);
+    }
+
+    [Fact]
+    public void Hold_WhileWalking_StopsImmediately()
+    {
+        StartWalking(x: 100, facingLeft: false);
+        _machine.Directive = MovementDirective.Hold;
+
+        _machine.Step(Input(Tick, Floor));
+
+        Assert.Equal(MovementState.Idle, _machine.State);
+        Assert.Equal(100.0, _machine.X);
+    }
+
+    [Fact]
+    public void Hold_DoesNotPreventFalling()
+    {
+        LandOnFloor();
+        _machine.Directive = MovementDirective.Hold;
+
+        _machine.Step(Input(Tick));
+
+        Assert.Equal(MovementState.Falling, _machine.State);
+    }
+
+    [Fact]
+    public void Free_AfterHold_WaitsFullIdleDurationBeforeWalking()
+    {
+        LandOnFloor();
+        _machine.Directive = MovementDirective.Hold;
+        StepTimes(TicksUntilWalking * 2, Floor);
+
+        _machine.Directive = MovementDirective.Free;
+        StepTimes(TicksUntilWalking - 1, Floor);
+        Assert.Equal(MovementState.Idle, _machine.State);
+
+        _machine.Step(Input(Tick, Floor));
+        Assert.Equal(MovementState.Walking, _machine.State);
+    }
+
+    [Fact]
+    public void GoTo_WalksTowardsTargetWithSpeedMultiplierAndStopsThere()
+    {
+        LandOnFloor(x: 50);
+        _machine.Directive = MovementDirective.GoTo(targetX: 110, speedMultiplier: 2.0);
+
+        _machine.Step(Input(Tick, Floor));
+        Assert.Equal(MovementState.Walking, _machine.State);
+        Assert.False(_machine.IsFacingLeft);
+        Assert.Equal(50 + (2 * WalkStep), _machine.X, Precision);
+        Assert.False(_machine.IsAtTarget);
+
+        StepTimes(3, Floor); // 50 + 4 * 24 = 146 lenne, de a célnál megáll
+        Assert.Equal(110.0, _machine.X, Precision);
+        Assert.Equal(MovementState.Idle, _machine.State);
+        Assert.True(_machine.IsAtTarget);
+
+        // A célnál marad, nem indul el magától.
+        StepTimes(TicksUntilWalking * 2, Floor);
+        Assert.Equal(110.0, _machine.X, Precision);
+        Assert.True(_machine.IsAtTarget);
+    }
+
+    [Fact]
+    public void GoTo_TargetBeyondPlatform_StopsAtNearestReachablePoint()
+    {
+        LandOnFloor(x: 150);
+        _machine.Directive = MovementDirective.GoTo(targetX: 1000);
+
+        StepTimes(20, Floor);
+
+        Assert.Equal(Floor.RightX - CharacterPhysicsModel.PlatformEdgeMargin, _machine.X, Precision);
+        Assert.True(_machine.IsAtTarget);
+        Assert.Equal(MovementState.Idle, _machine.State);
+    }
+
+    [Fact]
+    public void GoTo_TargetOnTheLeft_FacesLeft()
+    {
+        LandOnFloor(x: 150);
+        _machine.Directive = MovementDirective.GoTo(targetX: 100);
+
+        _machine.Step(Input(Tick, Floor));
+
+        Assert.True(_machine.IsFacingLeft);
+        Assert.Equal(150 - WalkStep, _machine.X, Precision);
+    }
+
+    [Fact]
+    public void ChangingDirective_ResetsIsAtTarget()
+    {
+        LandOnFloor(x: 50);
+        _machine.Directive = MovementDirective.GoTo(targetX: 50);
+        _machine.Step(Input(Tick, Floor));
+        Assert.True(_machine.IsAtTarget);
+
+        _machine.Directive = MovementDirective.Hold;
+
+        Assert.False(_machine.IsAtTarget);
     }
 
     // --- Dragging ---

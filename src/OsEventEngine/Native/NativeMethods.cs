@@ -1,4 +1,4 @@
-namespace OsEventEngine.Native;
+﻿namespace OsEventEngine.Native;
 
 using System.Runtime.InteropServices;
 
@@ -186,6 +186,13 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     internal static extern IntPtr GetThreadDpiAwarenessContext();
+
+    /// <summary>DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (Windows 10 1703+).</summary>
+    internal static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new(-4);
+
+    /// <returns>Az előző környezet, vagy <see cref="IntPtr.Zero"/> hibánál.</returns>
+    [DllImport("user32.dll")]
+    internal static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
 
     [DllImport("user32.dll")]
     internal static extern int GetAwarenessFromDpiAwarenessContext(IntPtr context);

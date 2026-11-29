@@ -5,7 +5,9 @@ using MonkeyStack.Core.Character;
 
 /// <summary>
 /// A karakter mozgási állapotgépe (docs/mvc_architecture.md, állapotdiagram).
-/// Kezeli a Falling, Idle, Walking és Dragging állapotok közötti átmeneteket és a nézési irányt.
+/// Kezeli a Falling, Idle, Walking és Dragging állapotok közötti átmeneteket és a nézési irányt. A talajon a karakter
+/// tétlenkedik, véletlen irányba elindul, majd egy véletlen hosszú séta után újra megáll (Walking → Idle). Az akciók
+/// a <see cref="Directive"/>-vel ideiglenesen átvehetik a talajon töltött állapotok irányítását.
 /// Az időt nem a rendszerórából, hanem a lépések <see cref="MovementInput.DeltaTime"/>-jainak összegéből méri, így a
 /// viselkedése tesztben is valós várakozás nélkül ellenőrizhető.
 /// </summary>
@@ -17,12 +19,20 @@ public class MovementStateMachine : IMovementStateMachine
 {
     private readonly IPhysicsEngine _physics;
     private readonly Func<bool> _chooseFacingLeft;
+    private readonly Func<TimeSpan> _chooseWalkDuration;
+    private MovementDirective _directive = MovementDirective.Free;
 
     /// <summary>A függőleges sebesség (pixel / másodperc, lefelé pozitív). Belső állapot, csak esés közben nem nulla.</summary>
     private double _velocityY;
 
     /// <summary>Mióta tétlen a karakter (az Idle → Walking átmenethez). Minden landoláskor nullázódik.</summary>
     private TimeSpan _idleElapsed;
+
+    /// <summary>Mióta sétál a karakter (a Walking → Idle átmenethez). Minden séta indulásakor nullázódik.</summary>
+    private TimeSpan _walkElapsed;
+
+    /// <summary>Az aktuális séta hossza; ennyi séta után a karakter megáll (Walking → Idle).</summary>
+    private TimeSpan _walkDuration;
 
     /// <summary>Le volt-e nyomva az egérgomb az előző lépésben (a lenyomás pillanatának felismeréséhez).</summary>
     private bool _wasMouseDown;
@@ -38,10 +48,30 @@ public class MovementStateMachine : IMovementStateMachine
     /// Az Idle → Walking átmenet véletlen kezdőiránya: igaz esetén balra indul. Alapértelmezetten egyenletes véletlen;
     /// a tesztek rögzített értéket adhatnak meg.
     /// </param>
-    public MovementStateMachine(IPhysicsEngine physics, Func<bool>? chooseFacingLeft = null)
+    /// <param name="chooseWalkDuration">
+    /// Egy séta hossza, amely után a karakter megáll. Alapértelmezetten egyenletes véletlen a
+    /// <see cref="CharacterPhysicsModel.MinWalkDuration"/> – <see cref="CharacterPhysicsModel.MaxWalkDuration"/> tartományban;
+    /// a tesztek rögzített értéket adhatnak meg.
+    /// </param>
+    public MovementStateMachine(IPhysicsEngine physics, Func<bool>? chooseFacingLeft = null, Func<TimeSpan>? chooseWalkDuration = null)
     {
         _physics = physics ?? throw new ArgumentNullException(nameof(physics));
         _chooseFacingLeft = chooseFacingLeft ?? (static () => Random.Shared.Next(2) == 0);
+        _chooseWalkDuration = chooseWalkDuration ?? RandomWalkDuration;
+    }
+
+    /// <summary>Ennyi pixelen belül a karakter elérte a <see cref="MovementDirectiveKind.GoTo"/> célját.</summary>
+    private const double TargetTolerance = 0.5;
+
+    /// <summary>
+    /// Egyenletes véletlen sétahossz a <see cref="CharacterPhysicsModel.MinWalkDuration"/> –
+    /// <see cref="CharacterPhysicsModel.MaxWalkDuration"/> tartományban.
+    /// </summary>
+    public static TimeSpan RandomWalkDuration()
+    {
+        var min = CharacterPhysicsModel.MinWalkDuration;
+        var max = CharacterPhysicsModel.MaxWalkDuration;
+        return min + ((max - min) * Random.Shared.NextDouble());
     }
 
     public double X { get; private set; }
@@ -51,6 +81,24 @@ public class MovementStateMachine : IMovementStateMachine
     public MovementState State { get; private set; } = MovementState.Falling;
 
     public bool IsFacingLeft { get; private set; }
+
+    public MovementDirective Directive
+    {
+        get => _directive;
+        set
+        {
+            // Az utasítás végén (pl. egy akció után) a karakter tétlenként folytatja: a teljes Idle idő után indul el.
+            if (value.Kind == MovementDirectiveKind.Free && _directive.Kind != MovementDirectiveKind.Free)
+            {
+                _idleElapsed = TimeSpan.Zero;
+            }
+
+            _directive = value;
+            IsAtTarget = false;
+        }
+    }
+
+    public bool IsAtTarget { get; private set; }
 
     public void SetPosition(double x, double y)
     {
@@ -144,10 +192,22 @@ public class MovementStateMachine : IMovementStateMachine
             return;
         }
 
+        switch (_directive.Kind)
+        {
+            case MovementDirectiveKind.Hold:
+                return;
+
+            case MovementDirectiveKind.GoTo:
+                StepGoTo(deltaTime, platforms);
+                return;
+        }
+
         _idleElapsed += deltaTime;
         if (_idleElapsed >= CharacterPhysicsModel.IdleDuration)
         {
             IsFacingLeft = _chooseFacingLeft();
+            _walkElapsed = TimeSpan.Zero;
+            _walkDuration = _chooseWalkDuration();
             State = MovementState.Walking;
         }
     }
@@ -157,6 +217,25 @@ public class MovementStateMachine : IMovementStateMachine
         // Mint Idle-ben: ha az ablakot elmozdították, bezárták vagy egy másik ablak kitakarta a karakter alatti részt, leesik.
         if (!TryStayOnPlatform(platforms, out var platform))
         {
+            return;
+        }
+
+        switch (_directive.Kind)
+        {
+            case MovementDirectiveKind.Hold:
+                StopWalking();
+                return;
+
+            case MovementDirectiveKind.GoTo:
+                StepGoTo(deltaTime, platforms);
+                return;
+        }
+
+        // Egy véletlen hosszú séta után megáll, és a teljes Idle idő után újra elindul (véletlen irányba).
+        _walkElapsed += deltaTime;
+        if (_walkElapsed >= _walkDuration)
+        {
+            StopWalking();
             return;
         }
 
@@ -187,6 +266,44 @@ public class MovementStateMachine : IMovementStateMachine
         }
 
         X = newX;
+    }
+
+    /// <summary>
+    /// A <see cref="MovementDirectiveKind.GoTo"/> utasítás egy lépése a talajon: a cél felé sétál a platform határain belül
+    /// (a célt a platformra igazítja), és ha elérte, megáll (Idle, <see cref="IsAtTarget"/>). A platform-ellenőrzést a hívó
+    /// már elvégezte.
+    /// </summary>
+    private void StepGoTo(TimeSpan deltaTime, IReadOnlyList<PlatformSegment> platforms)
+    {
+        if (_physics.FindSupportingPlatform(X, Y, platforms) is not { } platform)
+        {
+            return;
+        }
+
+        double leftBound = platform.LeftX + CharacterPhysicsModel.PlatformEdgeMargin;
+        double rightBound = platform.RightX - CharacterPhysicsModel.PlatformEdgeMargin;
+        double target = leftBound <= rightBound ? Math.Clamp(_directive.TargetX, leftBound, rightBound) : X;
+        double distance = target - X;
+        double step = _physics.Settings.WalkSpeedPxPerSec * Math.Max(0.0, _directive.SpeedMultiplier) * deltaTime.TotalSeconds;
+
+        if (Math.Abs(distance) <= Math.Max(step, TargetTolerance))
+        {
+            X = target;
+            IsAtTarget = true;
+            State = MovementState.Idle;
+            return;
+        }
+
+        IsAtTarget = false;
+        IsFacingLeft = distance < 0;
+        X += Math.Sign(distance) * step;
+        State = MovementState.Walking;
+    }
+
+    private void StopWalking()
+    {
+        _idleElapsed = TimeSpan.Zero;
+        State = MovementState.Idle;
     }
 
     private void StepDragging(MovementInput input)

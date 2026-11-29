@@ -9,5 +9,6 @@ public enum ConfigurationItemKind
     MovementAnimation,
     BehaviorRule,
     CharacterSettings,
-    MetricPolling
+    MetricPolling,
+    CharacterAction
 }

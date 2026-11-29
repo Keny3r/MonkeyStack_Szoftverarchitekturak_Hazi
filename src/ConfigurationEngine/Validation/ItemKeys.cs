@@ -22,6 +22,8 @@ internal static class ItemKeys
 
     public static string For(BehaviorRule rule, int index) => ForId(rule.Id, index);
 
+    public static string For(CharacterAction action, int index) => ForId(action.Id, index);
+
     public static string For(MovementState state) => state.ToString();
 
     public static string For(Metric metric) => metric.ToString();

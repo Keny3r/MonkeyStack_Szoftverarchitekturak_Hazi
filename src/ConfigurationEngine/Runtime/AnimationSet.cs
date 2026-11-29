@@ -9,6 +9,11 @@ using MonkeyStack.Core.Events;
 /// <summary>Egy bekapcsolt szabály és az overlay animációja.</summary>
 internal sealed record RuleAnimation(BehaviorRule Rule, IMutableAnimation Animation);
 
+/// <summary>Egy bekapcsolt, betölthető akció: a Karakternek adott leírás és fázisonként a saját animáció.</summary>
+internal sealed record ActionAnimations(
+    CharacterActionDefinition Definition,
+    IReadOnlyDictionary<CharacterActionPhase, IMutableAnimation> Animations);
+
 /// <summary>
 /// A futó konfiguráció egy pillanatképe: a kész animációk és a kiértékeléshez szükséges adatok.
 /// Létrehozás után nem változik (a benne lévő animációk mérete, képkockái és léptetése igen), ezért a
@@ -22,12 +27,18 @@ internal sealed class AnimationSet
         IReadOnlyList<RuleAnimation> rules,
         IReadOnlySet<Metric> disabledMetrics,
         IReadOnlyList<MediaLoadFailure> failures,
-        IReadOnlyDictionary<IMutableAnimation, AnimationSource> sources)
+        IReadOnlyDictionary<IMutableAnimation, AnimationSource> sources,
+        IReadOnlyList<ActionAnimations>? actions = null)
     {
         Data = data;
         Movement = movement;
         Rules = rules;
-        Animations = movement.Values.Concat(rules.Select(r => r.Animation)).ToArray();
+        Actions = actions ?? [];
+        ActionDefinitions = Actions.Select(a => a.Definition).ToArray();
+        Animations = movement.Values
+            .Concat(rules.Select(r => r.Animation))
+            .Concat(Actions.SelectMany(a => a.Animations.Values))
+            .ToArray();
         DisabledMetrics = disabledMetrics;
         Failures = failures;
         Sources = sources;
@@ -53,6 +64,12 @@ internal sealed class AnimationSet
 
     /// <summary>A bekapcsolt, betölthető forrású szabályok, a konfiguráció sorrendjében.</summary>
     public IReadOnlyList<RuleAnimation> Rules { get; }
+
+    /// <summary>A bekapcsolt, minden fázisukban betölthető akciók, a konfiguráció sorrendjében.</summary>
+    public IReadOnlyList<ActionAnimations> Actions { get; }
+
+    /// <summary>Az akciók leírásai a Karakternek (ugyanaz a lista, amíg a pillanatkép él).</summary>
+    public IReadOnlyList<CharacterActionDefinition> ActionDefinitions { get; }
 
     /// <summary>Az összes animáció: ezeket lépteti és méretezi át a motor.</summary>
     public IReadOnlyList<IMutableAnimation> Animations { get; }

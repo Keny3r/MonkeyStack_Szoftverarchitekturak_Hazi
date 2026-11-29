@@ -26,3 +26,5 @@ A karakter overlay logikája.
 - [Belső komponens felbontás és architektúra terv](./architecture.md)
 - [Fizika és mozgási állapotgép](./physics.md)
 - [Overlay ablak és egérbemenet](./overlay_window.md)
+- [Akciók és a séta utáni megállás](./actions.md)
+- [Unatkozós jelenetek (napozás, függőágy)](./boredom.md)

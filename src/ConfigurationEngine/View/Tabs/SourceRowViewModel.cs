@@ -112,7 +112,9 @@ public sealed class SourceRowViewModel : EditableItemViewModel
             [
                 .. data.MovementAnimations.Where(m => m.AnimationSourceId == Source.Id).Select(m => m.MovementState.ToString()),
                 .. data.BehaviorRules.Where(r => r.AnimationSourceId == Source.Id)
-                    .Select(r => string.IsNullOrWhiteSpace(r.Name) ? "(névtelen szabály)" : r.Name)
+                    .Select(r => string.IsNullOrWhiteSpace(r.Name) ? "(névtelen szabály)" : r.Name),
+                .. (data.CharacterActions ?? []).Where(a => a.Animations.Any(x => x.AnimationSourceId == Source.Id))
+                    .Select(a => $"Akció: {a.Name}")
             ];
         }
     }
@@ -120,7 +122,7 @@ public sealed class SourceRowViewModel : EditableItemViewModel
     /// <summary>A „Használja” oszlop, pl. <c>Walking, Kis tűz</c>, vagy <c>–</c>.</summary>
     public string UsedByText => UsedBy.Count == 0 ? "–" : string.Join(", ", UsedBy);
 
-    /// <summary>Amíg mozgási animáció vagy szabály használja, a forrás nem törölhető.</summary>
+    /// <summary>Amíg mozgási animáció, szabály vagy akció használja, a forrás nem törölhető.</summary>
     public bool IsUsed => UsedBy.Count > 0;
 
     /// <summary>A tallózás vagy csere utáni teljes médiaellenőrzés fut; a sor „ellenőrzés…” állapotot mutat.</summary>

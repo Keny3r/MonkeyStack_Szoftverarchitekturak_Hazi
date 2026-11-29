@@ -29,6 +29,18 @@ public interface IMovementStateMachine
     bool IsFacingLeft { get; }
 
     /// <summary>
+    /// Utasítás a talajon töltött állapotokra (Idle, Walking): szabad viselkedés, helyben állás, vagy séta egy célponthoz.
+    /// Az akciók állítják; az esést és a megragadást nem befolyásolja. Szabadra váltáskor a karakter tétlenként folytatja.
+    /// </summary>
+    MovementDirective Directive { get; set; }
+
+    /// <summary>
+    /// Igaz, ha a <see cref="MovementDirectiveKind.GoTo"/> utasítás célját (vagy a platformon hozzá legközelebbi pontot)
+    /// elérte a karakter, és ott áll. Az utasítás módosításakor hamisra vált.
+    /// </summary>
+    bool IsAtTarget { get; }
+
+    /// <summary>
     /// A karakter áthelyezése (pl. a kezdőpozíció beállítása indításkor). A karakter innen esésbe kezd, nulla sebességgel;
     /// ha az új pozíció pontosan egy platformon van, a következő lépésben landol.
     /// </summary>

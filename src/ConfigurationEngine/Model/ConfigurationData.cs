@@ -16,4 +16,6 @@ public class ConfigurationData
     public CharacterSettings Character { get; set; } = new();
 
     public List<MetricPolling> MetricPollings { get; set; } = [];
+
+    public List<CharacterAction> CharacterActions { get; set; } = [];
 }

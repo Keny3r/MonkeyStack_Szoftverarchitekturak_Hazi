@@ -22,11 +22,12 @@ using MonkeyStack.Core.Timing;
 ///    <see cref="IFrameLoop"/> ütemére (UpdateAnimations).
 /// 4. Állapotmentes kiértékelés: a Karakter által lekérdezett mozgás- (1 db IAnimation)
 ///    és overlay animációk (ZIndex szerint rendezett IReadOnlyList&lt;IAnimation&gt;) visszaadása.
-/// Három interfészt valósít meg (Extension Interface minta): a Karakter az <see cref="IConfigurationService"/>-t, az
-/// OS motor az <see cref="IPollingSettingsProvider"/>-t, a konfigurációs ablak az <see cref="IConfigurationEditor"/>-t látja.
+/// Négy interfészt valósít meg (Extension Interface minta): a Karakter az <see cref="IConfigurationService"/>-t és az
+/// akciókhoz az <see cref="ICharacterActionProvider"/>-t, az OS motor az <see cref="IPollingSettingsProvider"/>-t, a
+/// konfigurációs ablak az <see cref="IConfigurationEditor"/>-t látja.
 /// Leírás: docs/configuration_engine/service.md és docs/configuration_engine/editor.md.
 /// </summary>
-public sealed class ConfigurationService : IConfigurationService, IPollingSettingsProvider, IConfigurationEditor, IDisposable
+public sealed class ConfigurationService : IConfigurationService, ICharacterActionProvider, IPollingSettingsProvider, IConfigurationEditor, IDisposable
 {
     private readonly object _syncRoot = new();
     private readonly IConfigurationStore _store;
@@ -238,6 +239,51 @@ public sealed class ConfigurationService : IConfigurationService, IPollingSettin
         {
             return _current.Movement.GetValueOrDefault(state);
         }
+    }
+
+    /// <summary>
+    /// A futó konfiguráció bekapcsolt, minden fázisukban betölthető akciói (docs/character_engine/actions.md). A lista nem
+    /// változik, amíg a konfiguráció nem változik; a változásról a <see cref="ConfigurationChanged"/> szól.
+    /// </summary>
+    public IReadOnlyList<CharacterActionDefinition> GetActions()
+    {
+        lock (_syncRoot)
+        {
+            return _current.ActionDefinitions;
+        }
+    }
+
+    /// <summary>Az akció animációját az első képkockájától indítja újra; más animációra nem hat.</summary>
+    public void RestartAnimation(IAnimation animation)
+    {
+        ArgumentNullException.ThrowIfNull(animation);
+
+        lock (_syncRoot)
+        {
+            foreach (var action in _current.Actions)
+            {
+                foreach (var candidate in action.Animations.Values)
+                {
+                    if (ReferenceEquals(candidate, animation) && candidate is Animation restartable)
+                    {
+                        restartable.Restart();
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>A metrikára szóló bekapcsolt szabályok overlay animációi (pl. az „Unatkozás”), a teljesülésüktől függetlenül.</summary>
+    public IReadOnlyCollection<IAnimation> GetOverlayAnimationsFor(Metric metric)
+    {
+        AnimationSet current;
+        lock (_syncRoot)
+        {
+            current = _current;
+        }
+
+        return current.Rules.Where(r => r.Rule.Metric == metric).Select(r => (IAnimation)r.Animation).ToArray();
     }
 
     /// <summary>

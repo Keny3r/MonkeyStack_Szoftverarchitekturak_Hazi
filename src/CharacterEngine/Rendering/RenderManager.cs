@@ -2,6 +2,8 @@ namespace CharacterEngine.Rendering;
 
 using System.Windows.Controls;
 using System.Windows.Media;
+using CharacterEngine.Actions;
+using CharacterEngine.StateMachine;
 using MonkeyStack.Core.Character;
 using MonkeyStack.Core.Timing;
 
@@ -28,6 +30,7 @@ public class RenderManager : IDisposable
     private readonly ICharacterRenderer _renderer;
     private readonly IPlatformProvider? _platformProvider;
     private readonly Func<(double cursorX, double cursorY, bool isMouseDown)>? _inputProvider;
+    private readonly CharacterActionController? _actions;
 
     private IFrameLoop? _frameLoop;
     private Canvas? _attachedCanvas;
@@ -96,13 +99,17 @@ public class RenderManager : IDisposable
         CharacterEventCoordinator coordinator,
         ICharacterRenderer? renderer = null,
         IPlatformProvider? platformProvider = null,
-        Func<(double cursorX, double cursorY, bool isMouseDown)>? inputProvider = null)
+        Func<(double cursorX, double cursorY, bool isMouseDown)>? inputProvider = null,
+        CharacterActionController? actions = null)
     {
         _physics = physics ?? throw new ArgumentNullException(nameof(physics));
         _coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
         _renderer = renderer ?? new CharacterRenderer();
         _platformProvider = platformProvider;
         _inputProvider = inputProvider;
+
+        // Az akciókhoz a fizikai modellnek irányíthatónak kell lennie (CharacterPhysicsModel); más modellnél kimaradnak.
+        _actions = physics is IDirectableMovement ? actions : null;
 
         // Kezdeti snapshot előállítása
         PublishInitialSnapshot();
@@ -201,14 +208,28 @@ public class RenderManager : IDisposable
                 _coordinator.UpdateMovementState(_physics.State);
             }
 
-            // 6. Új szálbiztos pillanatkép létrehozása
+            // 6. Akciók (Interceptor): elindulhat egy akció, a futó pedig felülírhatja a mozgást és az animációt
+            var action = _actions?.Step(
+                deltaTime,
+                _physics,
+                (IDirectableMovement)_physics,
+                platforms,
+                _coordinator.Registry.Inactivity?.InactivityMinutes) ?? ActionFrame.None;
+            var overlays = _coordinator.CurrentOverlayAnimations;
+            if (action.HiddenOverlays is { Count: > 0 } hidden)
+            {
+                overlays = overlays.Where(o => !hidden.Contains(o)).ToArray();
+            }
+
+            // 7. Új szálbiztos pillanatkép létrehozása
             snapshot = new CharacterRenderSnapshot(
                 X: _physics.X,
                 Y: _physics.Y,
                 IsFacingLeft: _physics.IsFacingLeft,
-                MovementAnimation: _coordinator.CurrentMovementAnimation,
-                OverlayAnimations: _coordinator.CurrentOverlayAnimations,
-                IsVisible: _isVisible);
+                MovementAnimation: action.MovementAnimation ?? _coordinator.CurrentMovementAnimation,
+                OverlayAnimations: overlays,
+                IsVisible: _isVisible,
+                Props: action.Props);
 
             _latestSnapshot = snapshot;
             handler = SnapshotUpdated;

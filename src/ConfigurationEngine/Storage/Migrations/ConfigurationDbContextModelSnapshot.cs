@@ -153,6 +153,244 @@ namespace ConfigurationEngine.Storage.Migrations
                             Name = "Cetlik",
                             Path = "overlays/cetlik",
                             SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 101,
+                            Name = "Kagyló v1 – Idle",
+                            Path = "characters/kagylo/v1/idle",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 102,
+                            Name = "Kagyló v1 – Walking",
+                            Path = "characters/kagylo/v1/walking",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 103,
+                            Name = "Kagyló v1 – Falling",
+                            Path = "characters/kagylo/v1/falling",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 104,
+                            Name = "Kagyló v1 – Dragging",
+                            Path = "characters/kagylo/v1/dragging",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 105,
+                            Name = "Kagyló v2 – Idle",
+                            Path = "characters/kagylo/v2/idle",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 106,
+                            Name = "Kagyló v2 – Walking",
+                            Path = "characters/kagylo/v2/walking",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 107,
+                            Name = "Kagyló v2 – Falling",
+                            Path = "characters/kagylo/v2/falling",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 108,
+                            Name = "Kagyló v2 – Dragging",
+                            Path = "characters/kagylo/v2/dragging",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 109,
+                            Name = "Kagyló – Gőz",
+                            Path = "characters/kagylo/overlays/goz",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 110,
+                            Name = "Kagyló – Kagylókupac",
+                            Path = "characters/kagylo/overlays/kagylokupac",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 111,
+                            Name = "Kagyló – Hínárpokróc",
+                            Path = "characters/kagylo/overlays/hinarpokroc",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 112,
+                            Name = "Kagyló – Buborékok",
+                            Path = "characters/kagylo/overlays/buborekok",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 113,
+                            Name = "Kagyló – Tengeri csillag",
+                            Path = "characters/kagylo/overlays/tengericsillag",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 114,
+                            Name = "Kagyló v2 – Elejtés",
+                            Path = "characters/kagylo/v2/actions/elejt",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 115,
+                            Name = "Kagyló v2 – Megrémül",
+                            Path = "characters/kagylo/v2/actions/megremul",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 116,
+                            Name = "Kagyló v2 – Rohan",
+                            Path = "characters/kagylo/v2/actions/rohan",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 117,
+                            Name = "Kagyló v2 – Szomorú",
+                            Path = "characters/kagylo/v2/actions/szomoru",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 118,
+                            Name = "Kagyló v2 – Felveszi",
+                            Path = "characters/kagylo/v2/actions/felvesz",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 119,
+                            Name = "Kagyló v2 – Kagyló a földön",
+                            Path = "characters/kagylo/v2/actions/kagylo_foldon",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 120,
+                            Name = "Kagyló v2 – Idle kagyló nélkül",
+                            Path = "characters/kagylo/v2/actions/ures_idle",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 121,
+                            Name = "Kagyló v2 – Walking kagyló nélkül",
+                            Path = "characters/kagylo/v2/actions/ures_walking",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 122,
+                            Name = "Kagyló v2 – Falling kagyló nélkül",
+                            Path = "characters/kagylo/v2/actions/ures_falling",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 123,
+                            Name = "Kagyló v2 – Dragging kagyló nélkül",
+                            Path = "characters/kagylo/v2/actions/ures_dragging",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 124,
+                            Name = "Kagyló v2 – Medence elő",
+                            Path = "characters/kagylo/v2/actions/medence_elo",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 125,
+                            Name = "Kagyló v2 – Úszik",
+                            Path = "characters/kagylo/v2/actions/medence_uszik",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 126,
+                            Name = "Kagyló v2 – Medence el",
+                            Path = "characters/kagylo/v2/actions/medence_el",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 127,
+                            Name = "Kagyló v2 – Napozás eleje",
+                            Path = "characters/kagylo/v2/actions/napozas_elo",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 128,
+                            Name = "Kagyló v2 – Napozik",
+                            Path = "characters/kagylo/v2/actions/napozas",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 129,
+                            Name = "Kagyló v2 – Napozás vége",
+                            Path = "characters/kagylo/v2/actions/napozas_el",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 130,
+                            Name = "Kagyló v2 – Függőágy eleje",
+                            Path = "characters/kagylo/v2/actions/fuggoagy_elo",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 131,
+                            Name = "Kagyló v2 – Hintázik",
+                            Path = "characters/kagylo/v2/actions/fuggoagy",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 132,
+                            Name = "Kagyló v2 – Függőágy vége",
+                            Path = "characters/kagylo/v2/actions/fuggoagy_el",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 133,
+                            Name = "Kagyló – Pálmafa (bal)",
+                            Path = "characters/kagylo/v2/actions/palma_bal",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 134,
+                            Name = "Kagyló – Pálmafa (jobb)",
+                            Path = "characters/kagylo/v2/actions/palma_jobb",
+                            SourceType = "ImageFolder"
                         });
                 });
 
@@ -339,6 +577,249 @@ namespace ConfigurationEngine.Storage.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ConfigurationEngine.Model.CharacterAction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ChancePercent")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CooldownSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("FramesPerSecond")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("InactivityMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MaxDurationSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MinDurationSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CharacterAction", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ChancePercent = 15,
+                            CooldownSeconds = 60,
+                            FramesPerSecond = 10.0,
+                            InactivityMinutes = 0,
+                            IsEnabled = false,
+                            Kind = "PropDrop",
+                            MaxDurationSeconds = 20,
+                            MinDurationSeconds = 5,
+                            Name = "Kagylóelhagyás"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            ChancePercent = 20,
+                            CooldownSeconds = 90,
+                            FramesPerSecond = 10.0,
+                            InactivityMinutes = 0,
+                            IsEnabled = false,
+                            Kind = "Pool",
+                            MaxDurationSeconds = 12,
+                            MinDurationSeconds = 6,
+                            Name = "Medencézés"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            ChancePercent = 50,
+                            CooldownSeconds = 60,
+                            FramesPerSecond = 10.0,
+                            InactivityMinutes = 5,
+                            IsEnabled = false,
+                            Kind = "Sunbathe",
+                            MaxDurationSeconds = 180,
+                            MinDurationSeconds = 120,
+                            Name = "Napozás (unatkozás)"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            ChancePercent = 50,
+                            CooldownSeconds = 60,
+                            FramesPerSecond = 10.0,
+                            InactivityMinutes = 5,
+                            IsEnabled = false,
+                            Kind = "Hammock",
+                            MaxDurationSeconds = 180,
+                            MinDurationSeconds = 120,
+                            Name = "Függőágy (unatkozás)"
+                        });
+                });
+
+            modelBuilder.Entity("ConfigurationEngine.Model.CharacterActionAnimation", b =>
+                {
+                    b.Property<int>("CharacterActionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Phase")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AnimationSourceId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("CharacterActionId", "Phase");
+
+                    b.HasIndex("AnimationSourceId");
+
+                    b.ToTable("CharacterActionAnimation", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            CharacterActionId = 1,
+                            Phase = "Drop",
+                            AnimationSourceId = 114
+                        },
+                        new
+                        {
+                            CharacterActionId = 1,
+                            Phase = "Startle",
+                            AnimationSourceId = 115
+                        },
+                        new
+                        {
+                            CharacterActionId = 1,
+                            Phase = "Run",
+                            AnimationSourceId = 116
+                        },
+                        new
+                        {
+                            CharacterActionId = 1,
+                            Phase = "Sad",
+                            AnimationSourceId = 117
+                        },
+                        new
+                        {
+                            CharacterActionId = 1,
+                            Phase = "PickUp",
+                            AnimationSourceId = 118
+                        },
+                        new
+                        {
+                            CharacterActionId = 1,
+                            Phase = "Prop",
+                            AnimationSourceId = 119
+                        },
+                        new
+                        {
+                            CharacterActionId = 1,
+                            Phase = "EmptyIdle",
+                            AnimationSourceId = 120
+                        },
+                        new
+                        {
+                            CharacterActionId = 1,
+                            Phase = "EmptyWalking",
+                            AnimationSourceId = 121
+                        },
+                        new
+                        {
+                            CharacterActionId = 1,
+                            Phase = "EmptyFalling",
+                            AnimationSourceId = 122
+                        },
+                        new
+                        {
+                            CharacterActionId = 1,
+                            Phase = "EmptyDragging",
+                            AnimationSourceId = 123
+                        },
+                        new
+                        {
+                            CharacterActionId = 2,
+                            Phase = "Start",
+                            AnimationSourceId = 124
+                        },
+                        new
+                        {
+                            CharacterActionId = 2,
+                            Phase = "Loop",
+                            AnimationSourceId = 125
+                        },
+                        new
+                        {
+                            CharacterActionId = 2,
+                            Phase = "End",
+                            AnimationSourceId = 126
+                        },
+                        new
+                        {
+                            CharacterActionId = 3,
+                            Phase = "Start",
+                            AnimationSourceId = 127
+                        },
+                        new
+                        {
+                            CharacterActionId = 3,
+                            Phase = "Loop",
+                            AnimationSourceId = 128
+                        },
+                        new
+                        {
+                            CharacterActionId = 3,
+                            Phase = "End",
+                            AnimationSourceId = 129
+                        },
+                        new
+                        {
+                            CharacterActionId = 4,
+                            Phase = "Start",
+                            AnimationSourceId = 130
+                        },
+                        new
+                        {
+                            CharacterActionId = 4,
+                            Phase = "Loop",
+                            AnimationSourceId = 131
+                        },
+                        new
+                        {
+                            CharacterActionId = 4,
+                            Phase = "End",
+                            AnimationSourceId = 132
+                        },
+                        new
+                        {
+                            CharacterActionId = 4,
+                            Phase = "LeftProp",
+                            AnimationSourceId = 133
+                        },
+                        new
+                        {
+                            CharacterActionId = 4,
+                            Phase = "RightProp",
+                            AnimationSourceId = 134
+                        });
+                });
+
             modelBuilder.Entity("ConfigurationEngine.Model.CharacterSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -490,6 +971,21 @@ namespace ConfigurationEngine.Storage.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ConfigurationEngine.Model.CharacterActionAnimation", b =>
+                {
+                    b.HasOne("ConfigurationEngine.Model.AnimationSource", null)
+                        .WithMany()
+                        .HasForeignKey("AnimationSourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConfigurationEngine.Model.CharacterAction", null)
+                        .WithMany("Animations")
+                        .HasForeignKey("CharacterActionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ConfigurationEngine.Model.MovementAnimation", b =>
                 {
                     b.HasOne("ConfigurationEngine.Model.AnimationSource", null)
@@ -497,6 +993,11 @@ namespace ConfigurationEngine.Storage.Migrations
                         .HasForeignKey("AnimationSourceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ConfigurationEngine.Model.CharacterAction", b =>
+                {
+                    b.Navigation("Animations");
                 });
 #pragma warning restore 612, 618
         }

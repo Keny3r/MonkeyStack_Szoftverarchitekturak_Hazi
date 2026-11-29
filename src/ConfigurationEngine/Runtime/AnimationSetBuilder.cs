@@ -84,8 +84,65 @@ internal sealed class AnimationSetBuilder
             }
         }
 
+        var actions = new List<ActionAnimations>();
+        foreach (var action in data.CharacterActions.Where(a => a.IsEnabled))
+        {
+            if (await BuildActionAsync(action, sources, frames, width, height, cancellationToken).ConfigureAwait(false) is { } built)
+            {
+                actions.Add(built);
+                foreach (var (phase, animation) in built.Animations)
+                {
+                    shown[animation] = sources[action.Animations.First(a => a.Phase == phase).AnimationSourceId];
+                }
+            }
+        }
+
         var disabledMetrics = data.MetricPollings.Where(p => !p.IsEnabled).Select(p => p.Metric).ToHashSet();
-        return new AnimationSet(data, movement, rules, disabledMetrics, frames.Failures, shown);
+        return new AnimationSet(data, movement, rules, disabledMetrics, frames.Failures, shown, actions);
+    }
+
+    /// <summary>
+    /// Egy akció fázisanimációi: minden fázis saját animációt kap (a képkockák forrásonként megosztottak), hogy a Karakter
+    /// a fázis elején az első képkockától indíthassa újra. Ha bármelyik kötelező fázis forrása hiányzik vagy nem tölthető
+    /// be, az akció kimarad, mert félig nem játszható le.
+    /// </summary>
+    private static async Task<ActionAnimations?> BuildActionAsync(
+        CharacterAction action,
+        IReadOnlyDictionary<int, AnimationSource> sources,
+        FrameCache frames,
+        int width,
+        int height,
+        CancellationToken cancellationToken)
+    {
+        if (!Enum.IsDefined(action.Kind))
+        {
+            return null;
+        }
+
+        var animations = new Dictionary<CharacterActionPhase, IMutableAnimation>();
+        foreach (var phase in CharacterActionPhases.For(action.Kind))
+        {
+            var row = action.Animations.FirstOrDefault(a => a.Phase == phase);
+            if (row is null || sources.GetValueOrDefault(row.AnimationSourceId) is not { } source ||
+                await frames.LoadAsync(source, cancellationToken).ConfigureAwait(false) is not { } loaded)
+            {
+                return null;
+            }
+
+            animations[phase] = new Animation(loaded, width, height, action.FramesPerSecond);
+        }
+
+        var definition = new CharacterActionDefinition(
+            action.Id,
+            action.Name,
+            action.Kind,
+            action.ChancePercent,
+            TimeSpan.FromSeconds(action.CooldownSeconds),
+            TimeSpan.FromSeconds(action.MinDurationSeconds),
+            TimeSpan.FromSeconds(Math.Max(action.MinDurationSeconds, action.MaxDurationSeconds)),
+            animations.ToDictionary(x => x.Key, x => (IAnimation)x.Value),
+            action.InactivityMinutes);
+        return new ActionAnimations(definition, animations);
     }
 
     /// <summary>

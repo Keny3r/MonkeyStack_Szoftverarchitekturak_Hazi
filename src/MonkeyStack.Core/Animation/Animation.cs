@@ -168,6 +168,18 @@ public class Animation : IMutableAnimation
     }
 
     /// <summary>
+    /// Az első képkockától indítja újra a lejátszást (pl. egy akció egyszer lejátszódó fázisának kezdetén).
+    /// </summary>
+    public void Restart()
+    {
+        lock (_syncRoot)
+        {
+            _currentFrameIndex = 0;
+            _elapsedSeconds = 0;
+        }
+    }
+
+    /// <summary>
     /// Lépteti a folyamatosan loopoló animációt az eltelt idő alapján.
     /// </summary>
     public void Update(TimeSpan deltaTime)

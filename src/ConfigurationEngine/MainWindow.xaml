@@ -90,6 +90,9 @@
             <TabItem Header="{Binding PollingTabHeader}">
                 <tabs:PollingTabView DataContext="{Binding PollingTab}" />
             </TabItem>
+            <TabItem Header="{Binding ActionsTabHeader}">
+                <tabs:ActionsTabView DataContext="{Binding ActionsTab}" />
+            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

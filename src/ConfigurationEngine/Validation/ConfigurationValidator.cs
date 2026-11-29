@@ -24,6 +24,7 @@ public sealed class ConfigurationValidator : IConfigurationValidator
         ValidateRules(data.BehaviorRules, sourceIds, errors);
         ValidateCharacterSettings(data.Character, errors);
         ValidateMetricPollings(data.MetricPollings, errors);
+        ValidateActions(data.CharacterActions, sourceIds, errors);
 
         return errors.ToResult();
     }
@@ -282,6 +283,86 @@ public sealed class ConfigurationValidator : IConfigurationValidator
             }
 
             CheckRange(polling.IntervalMs, ConfigurationLimits.PollingIntervalMs, nameof(MetricPolling.IntervalMs), "A lekérdezési gyakoriság", "ms", add);
+        }
+    }
+
+    private static void ValidateActions(IReadOnlyList<CharacterAction> actions, HashSet<int> sourceIds, ErrorCollector errors)
+    {
+        var ids = new HashSet<int>();
+
+        for (var i = 0; i < actions.Count; i++)
+        {
+            var action = actions[i];
+
+            // Ismétlődő azonosítónál a kulcs a listabeli index, különben a hiba mindkét elemre mutatna.
+            var duplicateId = action.Id != 0 && !ids.Add(action.Id);
+            var add = errors.For(ConfigurationItemKind.CharacterAction, duplicateId ? ItemKeys.ForIndex(i) : ItemKeys.For(action, i));
+
+            if (duplicateId)
+            {
+                add(nameof(CharacterAction.Id), "Az azonosító többször szerepel.");
+            }
+
+            CheckName(action.Name, add);
+            CheckRange(action.ChancePercent, ConfigurationLimits.ActionChancePercent, nameof(CharacterAction.ChancePercent), "Az esély", "%", add);
+            CheckRange(action.CooldownSeconds, ConfigurationLimits.ActionCooldownSeconds, nameof(CharacterAction.CooldownSeconds), "A szünet", "s", add);
+            var minOk = CheckRange(action.MinDurationSeconds, ConfigurationLimits.ActionDurationSeconds, nameof(CharacterAction.MinDurationSeconds), "A legrövidebb időtartam", "s", add);
+            var maxOk = CheckRange(action.MaxDurationSeconds, ConfigurationLimits.ActionDurationSeconds, nameof(CharacterAction.MaxDurationSeconds), "A leghosszabb időtartam", "s", add);
+            if (minOk && maxOk && action.MaxDurationSeconds < action.MinDurationSeconds)
+            {
+                add(nameof(CharacterAction.MaxDurationSeconds), "A leghosszabb időtartam nem lehet kisebb a legrövidebbnél.");
+            }
+
+            CheckRange(action.FramesPerSecond, ConfigurationLimits.FramesPerSecond, nameof(CharacterAction.FramesPerSecond), "A sebesség", "képkocka/s", add);
+
+            if (!Enum.IsDefined(action.Kind))
+            {
+                add(nameof(CharacterAction.Kind), "Ismeretlen akciófajta.");
+                continue;
+            }
+
+            if (CharacterActionPhases.IsBoredom(action.Kind))
+            {
+                CheckRange(action.InactivityMinutes, ConfigurationLimits.ActionInactivityMinutes, nameof(CharacterAction.InactivityMinutes), "Az inaktivitás", "perc", add);
+            }
+
+            CheckActionAnimations(action, sourceIds, add);
+        }
+    }
+
+    /// <summary>A fajta minden kötelező fázisához pontosan egy létező forrás tartozik, más fázishoz nem.</summary>
+    private static void CheckActionAnimations(CharacterAction action, HashSet<int> sourceIds, Action<string?, string> add)
+    {
+        var required = CharacterActionPhases.For(action.Kind);
+        var seen = new HashSet<CharacterActionPhase>();
+
+        foreach (var animation in action.Animations ?? [])
+        {
+            if (!Enum.IsDefined(animation.Phase) || !required.Contains(animation.Phase))
+            {
+                add(nameof(CharacterAction.Animations), $"A(z) {animation.Phase} fázis nem tartozik ehhez az akciófajtához.");
+                continue;
+            }
+
+            if (!seen.Add(animation.Phase))
+            {
+                add(nameof(CharacterAction.Animations), $"A(z) {animation.Phase} fázishoz több animáció is tartozik.");
+                continue;
+            }
+
+            if (animation.AnimationSourceId == 0)
+            {
+                add(nameof(CharacterAction.Animations), $"A(z) {animation.Phase} fázishoz animációs forrás kiválasztása kötelező.");
+            }
+            else if (!sourceIds.Contains(animation.AnimationSourceId))
+            {
+                add(nameof(CharacterAction.Animations), $"A(z) {animation.Phase} fázis animációs forrása nem létezik.");
+            }
+        }
+
+        foreach (var phase in required.Where(p => !seen.Contains(p)))
+        {
+            add(nameof(CharacterAction.Animations), $"A(z) {phase} fázishoz nincs animáció kiválasztva.");
         }
     }
 

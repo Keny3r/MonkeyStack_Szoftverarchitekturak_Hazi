@@ -37,6 +37,7 @@ public sealed class DroppedItemViewModel
         ConfigurationItemKind.BehaviorRule => "Viselkedési szabály",
         ConfigurationItemKind.CharacterSettings => "Karakter beállítások",
         ConfigurationItemKind.MetricPolling => "Mintavételezés",
+        ConfigurationItemKind.CharacterAction => "Akció",
         _ => kind.ToString()
     };
 }

@@ -48,6 +48,12 @@ public static class ConfigurationLimits
     public static readonly IntRange WalkSpeedPxPerSec = new(10, 2000);
     public static readonly IntRange GravityPxPerSec2 = new(100, 10000);
 
+    // CharacterAction
+    public static readonly IntRange ActionChancePercent = new(0, 100);
+    public static readonly IntRange ActionCooldownSeconds = new(0, 3600);
+    public static readonly IntRange ActionDurationSeconds = new(1, 600);
+    public static readonly IntRange ActionInactivityMinutes = new(1, 1440);
+
     // MetricPolling
     public static readonly IntRange PollingIntervalMs = new(250, 60000);
 

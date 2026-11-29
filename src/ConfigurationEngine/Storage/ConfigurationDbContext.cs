@@ -29,6 +29,10 @@ internal sealed class ConfigurationDbContext : DbContext
 
     public DbSet<MetricPolling> MetricPollings => Set<MetricPolling>();
 
+    public DbSet<CharacterAction> CharacterActions => Set<CharacterAction>();
+
+    public DbSet<CharacterActionAnimation> CharacterActionAnimations => Set<CharacterActionAnimation>();
+
     /// <summary>Létrehozza a kontextust egy adatbázisfájlhoz.</summary>
     public static ConfigurationDbContext Create(string databasePath) =>
         new(new DbContextOptionsBuilder<ConfigurationDbContext>()
@@ -52,7 +56,9 @@ internal sealed class ConfigurationDbContext : DbContext
                 .HasConversion(new TolerantEnumConverter<AnimationSourceType>())
                 .HasMaxLength(EnumTextMaxLength);
             entity.Property(x => x.Path).IsRequired();
-            entity.HasData(ConfigurationDefaults.CreateMovementSources().Concat(ConfigurationDefaults.CreateOverlaySources()));
+            entity.HasData(ConfigurationDefaults.CreateMovementSources()
+                .Concat(ConfigurationDefaults.CreateOverlaySources())
+                .Concat(KagyloDefaults.CreateSources()));
         });
 
         modelBuilder.Entity<MovementAnimation>(entity =>
@@ -106,6 +112,38 @@ internal sealed class ConfigurationDbContext : DbContext
                 .HasMaxLength(EnumTextMaxLength)
                 .ValueGeneratedNever();
             entity.HasData(ConfigurationDefaults.CreateMetricPollings());
+        });
+
+        modelBuilder.Entity<CharacterAction>(entity =>
+        {
+            entity.ToTable("CharacterAction");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).IsRequired().HasMaxLength(ConfigurationLimits.NameMaxLength);
+            entity.Property(x => x.Kind)
+                .HasConversion(new TolerantEnumConverter<CharacterActionKind>())
+                .HasMaxLength(EnumTextMaxLength);
+
+            // Az akció a fázisanimációival együtt törlődik; a forrásra mutató hivatkozás törlése viszont tiltott.
+            entity.HasMany(x => x.Animations)
+                .WithOne()
+                .HasForeignKey(x => x.CharacterActionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasData(KagyloDefaults.CreateActionRows());
+        });
+
+        modelBuilder.Entity<CharacterActionAnimation>(entity =>
+        {
+            entity.ToTable("CharacterActionAnimation");
+            entity.HasKey(x => new { x.CharacterActionId, x.Phase });
+            entity.Property(x => x.Phase)
+                .HasConversion(new TolerantEnumConverter<CharacterActionPhase>())
+                .HasMaxLength(EnumTextMaxLength)
+                .ValueGeneratedNever();
+            entity.HasOne<AnimationSource>()
+                .WithMany()
+                .HasForeignKey(x => x.AnimationSourceId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasData(KagyloDefaults.CreateActionAnimations());
         });
     }
 }
