@@ -285,6 +285,116 @@ public class BoredomSceneTests
         Assert.Null(StepTimes(5).HiddenOverlays);
     }
 
+    // --- Kért jelenet (az OS Mock View gombjai) ---
+
+    [Theory]
+    [InlineData(CharacterActionKind.Sunbathe, "Napozás")]
+    [InlineData(CharacterActionKind.Hammock, "Függőágy")]
+    public void RequestedScene_StartsRegardlessOfWeightThresholdAndCooldown(CharacterActionKind kind, string expected)
+    {
+        _provider.Actions =
+        [
+            FakeActionProvider.Sunbathe(weight: 0, minutes: 60, cooldownSeconds: 600),
+            FakeActionProvider.Hammock(weight: 0, minutes: 60, cooldownSeconds: 600),
+        ];
+        Land();
+
+        // Kétszer egymás után: a második a szünetben is elindul.
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.True(_controller.RequestBoredomScene(kind));
+            _inactivity = 30;
+            Step();
+            Assert.Equal(expected, _controller.ActiveActionName);
+
+            // A küszöb (60) alatti 30 perc nem szakítja meg, a visszatérés igen.
+            StepTimes(OneShotTicks + 2);
+            Assert.Equal(expected, _controller.ActiveActionName);
+            _inactivity = 0;
+            StepTimes(OneShotTicks + 1);
+            Assert.Null(_controller.ActiveActionName);
+        }
+    }
+
+    [Fact]
+    public void RequestedScene_WaitsForTheInactivityEvent()
+    {
+        _provider.Actions = [FakeActionProvider.Sunbathe()];
+        Land();
+
+        Assert.True(_controller.RequestBoredomScene(CharacterActionKind.Sunbathe));
+        StepTimes(5);
+        Assert.Null(_controller.ActiveActionName);
+
+        _inactivity = 30;
+        Step();
+        Assert.Equal("Napozás", _controller.ActiveActionName);
+    }
+
+    [Fact]
+    public void RequestedScene_ReplacesTheRunningOne()
+    {
+        _provider.Actions = [FakeActionProvider.Sunbathe(min: 120, max: 180), FakeActionProvider.Hammock()];
+        _random = 0.0;
+        Land();
+        _inactivity = 30;
+        StepTimes(10);
+        Assert.Equal("Napozás", _controller.ActiveActionName);
+
+        _controller.RequestBoredomScene(CharacterActionKind.Hammock);
+        var frame = Step();
+
+        Assert.Equal("Függőágy", _controller.ActiveActionName);
+        Assert.Equal(2, frame.Props!.Count);
+    }
+
+    [Fact]
+    public void RequestedScene_InterruptsWalkingToAPropAndStillPositionsItself()
+    {
+        _provider.Actions = [FakeActionProvider.PropDrop(chance: 100, min: 1, max: 1), FakeActionProvider.Hammock(weight: 0)];
+        Land(x: 20);
+        StepUntil(_ => _model.Directive.Kind == MovementDirectiveKind.GoTo);
+
+        _controller.RequestBoredomScene(CharacterActionKind.Hammock);
+        _inactivity = 30;
+        var frame = StepUntil(f => f.Props is { Count: 2 });
+
+        Assert.InRange(_model.X, 47.2 - 1e-6, 1000 - 47.2 + 1e-6);
+        Assert.Equal(_model.X - PalmOffset, frame.Props![0].X, 6);
+    }
+
+    [Fact]
+    public void RequestedScene_ThatCannotStart_Expires()
+    {
+        var shelf = new PlatformSegment(Y: 300, LeftX: 100, RightX: 180);
+        _platforms = [Floor, shelf];
+        _provider.Actions = [FakeActionProvider.Hammock(weight: 0)];
+        Land(x: 140, platform: shelf);
+        _inactivity = 30;
+
+        _controller.RequestBoredomScene(CharacterActionKind.Hammock);
+        StepTimes((int)(CharacterActionController.RequestLifetime / Tick) + 2);
+        Land(x: 500);
+        StepTimes(5);
+
+        Assert.Null(_controller.ActiveActionName);
+    }
+
+    [Theory]
+    [InlineData(CharacterActionKind.Hammock)] // nincs bekapcsolva
+    [InlineData(CharacterActionKind.Pool)] // nem unatkozós
+    public void Request_WithoutAMatchingBoredomAction_IsRefused(CharacterActionKind kind)
+    {
+        _provider.Actions = [FakeActionProvider.Sunbathe(weight: 0), FakeActionProvider.Pool(chance: 0)];
+        Land();
+
+        Assert.False(_controller.RequestBoredomScene(kind));
+        _inactivity = 30;
+        StepTimes(3);
+
+        Assert.Null(_controller.ActiveActionName);
+    }
+
     private sealed class PointComparer : IEqualityComparer<(double, double)>
     {
         public bool Equals((double, double) a, (double, double) b) => Math.Abs(a.Item1 - b.Item1) < 1e-6 && Math.Abs(a.Item2 - b.Item2) < 1e-6;

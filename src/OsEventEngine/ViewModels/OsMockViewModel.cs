@@ -2,6 +2,7 @@ namespace OsEventEngine.ViewModels;
 
 using System.Windows.Input;
 using System.Windows.Threading;
+using MonkeyStack.Core.Character;
 using MonkeyStack.Core.Events;
 using OsEventEngine.Monitoring;
 
@@ -15,6 +16,7 @@ internal sealed class OsMockViewModel : ObservableObject, IDisposable
     private readonly OsEventMonitorService _service;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _timer;
+    private ICharacterActionTrigger? _actionTrigger;
     private string _statusText = string.Empty;
     private string _lastEventText = "Utolsó esemény: –";
 
@@ -28,6 +30,8 @@ internal sealed class OsMockViewModel : ObservableObject, IDisposable
         LowBatteryCommand = Preset(new() { [Metric.Battery] = 5 });
         NightCommand = Preset(new() { [Metric.Time] = (22 * 60) + 30 });
         BoredCommand = Preset(new() { [Metric.Inactivity] = 30 });
+        HammockSceneCommand = Scene(CharacterActionKind.Hammock, "Függőágy");
+        SunbatheSceneCommand = Scene(CharacterActionKind.Sunbathe, "Napozás");
         ResetAllCommand = new RelayCommand(() =>
         {
             _service.Simulation.ResetAll();
@@ -49,7 +53,28 @@ internal sealed class OsMockViewModel : ObservableObject, IDisposable
 
     public ICommand BoredCommand { get; }
 
+    /// <summary>„Unatkozás: pálmafás”: azonnal a függőágyas jelenet.</summary>
+    public ICommand HammockSceneCommand { get; }
+
+    /// <summary>„Unatkozás: medencés”: azonnal a napozós jelenet.</summary>
+    public ICommand SunbatheSceneCommand { get; }
+
     public ICommand ResetAllCommand { get; }
+
+    /// <summary>A karakter, amelytől a jelenetek kérhetők; a host állítja be, önálló futásnál nincs.</summary>
+    public ICharacterActionTrigger? ActionTrigger
+    {
+        get => _actionTrigger;
+        set
+        {
+            if (SetProperty(ref _actionTrigger, value))
+            {
+                OnPropertyChanged(nameof(CanRequestScene));
+            }
+        }
+    }
+
+    public bool CanRequestScene => _actionTrigger is not null;
 
     public string StatusText
     {
@@ -84,6 +109,26 @@ internal sealed class OsMockViewModel : ObservableObject, IDisposable
     {
         _service.Simulation.ApplyPreset(values);
         Refresh();
+    });
+
+    /// <summary>
+    /// Előbb a kérés, aztán a szimulált inaktivitás: mire az inaktivitás a karakterhez ér, a kérés már ott van, így nem egy
+    /// véletlenszerűen választott jelenet indul.
+    /// </summary>
+    private RelayCommand Scene(CharacterActionKind kind, string name) => new(() =>
+    {
+        if (ActionTrigger is not { } trigger)
+        {
+            return;
+        }
+
+        if (!trigger.RequestBoredomScene(kind))
+        {
+            LastEventText = $"{name}: az akció nincs bekapcsolva (Beállítások → Akciók), vagy a képei nem tölthetők be.";
+            return;
+        }
+
+        BoredCommand.Execute(null);
     });
 
     private void ShowLastEvent(string name, string value) =>

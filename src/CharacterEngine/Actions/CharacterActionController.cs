@@ -41,13 +41,19 @@ public readonly record struct ActionFrame(
 /// </para>
 /// <para>
 /// <b>Szálkezelés:</b> mint az állapotgépet, ezt is csak a <c>RenderManager</c> hívja a saját zárja alatt; az
-/// akciók listáját az <see cref="ICharacterActionProvider"/> szálbiztosan, nem változó pillanatképként adja.
+/// akciók listáját az <see cref="ICharacterActionProvider"/> szálbiztosan, nem változó pillanatképként adja. Kivétel a
+/// <see cref="RequestBoredomScene"/>: bármelyik szálról hívható, a kérést a következő lépés veszi át.
 /// </para>
 /// </remarks>
-public sealed class CharacterActionController
+public sealed class CharacterActionController : ICharacterActionTrigger
 {
     /// <summary>Ennyiszer gyorsabban rohan a karakter a kellékért, mint ahogy sétál.</summary>
     public const double RunSpeedMultiplier = 2.2;
+
+    /// <summary>Ennyi idő után évül el egy kért jelenet, ha addig nem indulhatott el (pl. túl keskeny a felület).</summary>
+    public static readonly TimeSpan RequestLifetime = TimeSpan.FromSeconds(30);
+
+    private const int NoRequest = -1;
 
     private readonly ICharacterActionProvider _provider;
     private readonly IPhysicsEngine _physics;
@@ -63,6 +69,13 @@ public sealed class CharacterActionController
     private MovementState? _previousState;
     private RunningAction? _running;
 
+    /// <summary>A más szálról érkezett, még át nem vett kérés fajtája (<see cref="NoRequest"/>: nincs).</summary>
+    private int _incomingRequest = NoRequest;
+
+    /// <summary>Az átvett, indulásra váró kérés.</summary>
+    private CharacterActionKind? _requested;
+    private TimeSpan _requestExpiresAt;
+
     /// <param name="provider">Az akciók forrása (a Konfigurációs motor).</param>
     /// <param name="physics">A kellék eséséhez és a platformok vizsgálatához; ha <c>null</c>, alapértelmezett motor.</param>
     /// <param name="random">Egyenletes véletlen a [0, 1) tartományban; a tesztek rögzített értéket adhatnak meg.</param>
@@ -75,6 +88,18 @@ public sealed class CharacterActionController
 
     /// <summary>A futó akció neve, vagy <c>null</c>, ha nincs.</summary>
     public string? ActiveActionName => _running?.Definition.Name;
+
+    /// <inheritdoc />
+    public bool RequestBoredomScene(CharacterActionKind kind)
+    {
+        if (!CharacterActionPhases.IsBoredom(kind) || _provider.GetActions().All(a => a.Kind != kind))
+        {
+            return false;
+        }
+
+        Interlocked.Exchange(ref _incomingRequest, (int)kind);
+        return true;
+    }
 
     /// <summary>
     /// Egy lépés a fizikai modell léptetése után: elindít egy akciót, ha a karakter most lépett a kiváltó állapotba és
@@ -102,6 +127,11 @@ public sealed class CharacterActionController
         var previous = _previousState;
         _previousState = state;
         var context = new ActionContext(dt, body, control, platforms, _physics, _provider, _random, inactivityMinutes);
+
+        if (TryStartRequested(actions, context))
+        {
+            return WithBoredomOverlays(_running!.Frame(context), actions, context);
+        }
 
         if (_running is not null)
         {
@@ -136,7 +166,8 @@ public sealed class CharacterActionController
     /// </summary>
     private ActionFrame WithBoredomOverlays(ActionFrame frame, IReadOnlyList<CharacterActionDefinition> actions, ActionContext context)
     {
-        bool bored = actions.Any(a => CharacterActionPhases.IsBoredom(a.Kind) && context.IsInactiveFor(a));
+        bool bored = _running is BoredomSceneAction ||
+                     actions.Any(a => CharacterActionPhases.IsBoredom(a.Kind) && context.IsInactiveFor(a));
         if (!bored || (context.Body.State == MovementState.Walking && _running is not BoredomSceneAction))
         {
             return frame;
@@ -144,6 +175,43 @@ public sealed class CharacterActionController
 
         var hidden = _provider.GetOverlayAnimationsFor(Metric.Inactivity);
         return hidden.Count == 0 ? frame : frame with { HiddenOverlays = hidden };
+    }
+
+    /// <summary>
+    /// A kért jelenet indítása (<see cref="RequestBoredomScene"/>), ha már lehet: a futó akciót megszakítja, a szünetet és
+    /// a súlyt nem nézi. Amíg nem indulhat, a kérés a <see cref="RequestLifetime"/> végéig vár.
+    /// </summary>
+    private bool TryStartRequested(IReadOnlyList<CharacterActionDefinition> actions, ActionContext context)
+    {
+        int incoming = Interlocked.Exchange(ref _incomingRequest, NoRequest);
+        if (incoming != NoRequest)
+        {
+            _requested = (CharacterActionKind)incoming;
+            _requestExpiresAt = _clock + RequestLifetime;
+        }
+
+        if (_requested is not { } kind)
+        {
+            return false;
+        }
+
+        var action = actions.FirstOrDefault(a => a.Kind == kind);
+        if (action is null || _clock >= _requestExpiresAt)
+        {
+            _requested = null;
+            return false;
+        }
+
+        if (context.IsAirborne || context.Platforms.Count == 0 || context.InactivityMinutes is not >= 1 ||
+            !BoredomSceneAction.Fits(action, context))
+        {
+            return false;
+        }
+
+        _requested = null;
+        Finish(context.Control);
+        _running = new BoredomSceneAction(action, context);
+        return true;
     }
 
     /// <summary>
@@ -375,6 +443,9 @@ internal sealed class BoredomSceneAction : RunningAction
 
     private enum Stage { Positioning, Start, Loop, End }
 
+    /// <summary>Ez alá eső inaktivitásnál a felhasználó visszatért (kért jelenetnél a küszöbnél kisebb is lehet).</summary>
+    private readonly int _endBelowMinutes;
+
     private Stage _stage;
     private OneShot? _oneShot;
     private TimeSpan _loopRemaining;
@@ -384,6 +455,7 @@ internal sealed class BoredomSceneAction : RunningAction
     public BoredomSceneAction(CharacterActionDefinition definition, ActionContext context)
         : base(definition)
     {
+        _endBelowMinutes = Math.Max(1, Math.Min(definition.InactivityMinutes, context.InactivityMinutes ?? 0));
         if (HasSideProps(definition) && TargetX(definition, context) is { } target && Math.Abs(target - context.Body.X) > 0.5)
         {
             _stage = Stage.Positioning;
@@ -444,7 +516,7 @@ internal sealed class BoredomSceneAction : RunningAction
             return false;
         }
 
-        bool userIsBack = !context.IsInactiveFor(Definition);
+        bool userIsBack = (context.InactivityMinutes ?? 0) < _endBelowMinutes;
         switch (_stage)
         {
             case Stage.Positioning when userIsBack:

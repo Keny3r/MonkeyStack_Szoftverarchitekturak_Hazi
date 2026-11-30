@@ -1,4 +1,5 @@
 using System.Windows;
+using MonkeyStack.Core.Character;
 using MonkeyStack.Core.Events;
 using OsEventEngine.ViewModels;
 
@@ -19,6 +20,16 @@ public partial class MainWindow : Window
 
     public OsEventMonitorService MonitorService { get; }
     public OsEventNotifier Notifier => MonitorService.Notifier;
+
+    /// <summary>
+    /// A karakter jeleneteinek kérése a „Pálmafás” és a „Medencés” gombhoz; a host állítja be. Nélküle (önálló futás) a
+    /// két gomb nem használható.
+    /// </summary>
+    public ICharacterActionTrigger? ActionTrigger
+    {
+        get => _viewModel.ActionTrigger;
+        set => _viewModel.ActionTrigger = value;
+    }
 
     public MainWindow()
         : this(null)

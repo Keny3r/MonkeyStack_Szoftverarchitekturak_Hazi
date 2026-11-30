@@ -29,3 +29,4 @@ A karakter overlay logikája.
 - [Alkalmazás host (a komponensek összekötése)](./app_host.md)
 - [Akciók és a séta utáni megállás](./actions.md)
 - [Unatkozós jelenetek (napozás, függőágy)](./boredom.md)
+- [Unatkozós jelenetek kérése az OS Mock View-ból](./boredom_test_buttons.md)

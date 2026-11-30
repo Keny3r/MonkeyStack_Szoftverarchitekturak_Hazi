@@ -184,7 +184,7 @@ public partial class App : Application
             return open;
         }
 
-        var window = new OsEventEngine.MainWindow(SharedOsMonitorService);
+        var window = new OsEventEngine.MainWindow(SharedOsMonitorService) { ActionTrigger = SharedActionController };
         window.Closed += (_, _) => _osEventWindow = null;
         _osEventWindow = window;
         window.Show();
