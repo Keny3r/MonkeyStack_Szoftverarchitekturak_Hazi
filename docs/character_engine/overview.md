@@ -26,3 +26,4 @@ A karakter overlay logikája.
 - [Belső komponens felbontás és architektúra terv](./architecture.md)
 - [Fizika és mozgási állapotgép](./physics.md)
 - [Overlay ablak és egérbemenet](./overlay_window.md)
+- [Alkalmazás host (a komponensek összekötése)](./app_host.md)
