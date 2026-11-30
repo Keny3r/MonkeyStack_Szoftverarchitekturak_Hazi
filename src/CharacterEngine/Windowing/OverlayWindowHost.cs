@@ -115,6 +115,7 @@ public sealed class OverlayWindowHost : IOverlayWindowHost
         var handle = new WindowInteropHelper(_window).Handle;
         long style = NativeMethods.GetWindowExStyle(handle);
         NativeMethods.SetWindowExStyle(handle, style | NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE);
+        PlaceWindowPhysically();
     }
 
     /// <summary>Monitor csatlakozott, levált vagy átrendeződött: az ablak kövesse. Bármelyik szálon jöhet.</summary>
@@ -148,6 +149,61 @@ public sealed class OverlayWindowHost : IOverlayWindowHost
         _window.Height = layout.Bounds.Height;
         _canvasOffset.X = -layout.Bounds.Left;
         _canvasOffset.Y = -layout.Bounds.Top;
+        PlaceWindowPhysically();
+    }
+
+    /// <summary>
+    /// Vegyes skálázású monitoroknál (pl. 125% és 100%) a rendszerszintű DPI-módú ablak helyét a Windows a bal felső
+    /// sarkát tartalmazó monitor szerint virtualizálja, ezért a WPF által beállított <c>Left</c> elcsúszik (mért eset: a
+    /// -1920-as bal szél fizikailag -1440 lett, így minden 480 px-lel jobbra rajzolódott, és a karakter "kisétált" a
+    /// képernyőről). A platformok fizikai pixelből a rendszer DPI-jével váltott koordináták, ezért az ablakot is
+    /// így, fizikai pixelben helyezzük el: a hívás idejére a szál monitoronként tudatos, így a Windows nem számol át.
+    /// Csak rendszerszintű módban kell; amíg nincs ablakkezelő (HWND), a <see cref="OnSourceInitialized"/> pótolja.
+    /// </summary>
+    private void PlaceWindowPhysically()
+    {
+        var handle = new WindowInteropHelper(_window).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        try
+        {
+            int awareness = NativeMethods.GetAwarenessFromDpiAwarenessContext(NativeMethods.GetThreadDpiAwarenessContext());
+            if (awareness != NativeMethods.DPI_AWARENESS_SYSTEM_AWARE)
+            {
+                return;
+            }
+
+            double scale = NativeMethods.GetDpiForSystem() / 96.0;
+            var bounds = Layout.Bounds;
+            IntPtr previous = NativeMethods.SetThreadDpiAwarenessContext(NativeMethods.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+            if (previous == IntPtr.Zero)
+            {
+                return;
+            }
+
+            try
+            {
+                NativeMethods.SetWindowPos(
+                    handle,
+                    IntPtr.Zero,
+                    (int)Math.Round(bounds.Left * scale),
+                    (int)Math.Round(bounds.Top * scale),
+                    (int)Math.Round(bounds.Width * scale),
+                    (int)Math.Round(bounds.Height * scale),
+                    NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOOWNERZORDER);
+            }
+            finally
+            {
+                NativeMethods.SetThreadDpiAwarenessContext(previous);
+            }
+        }
+        catch (EntryPointNotFoundException)
+        {
+            // Windows 10 1607 előtt nincs szálszintű DPI-kontextus: marad a WPF elhelyezése.
+        }
     }
 
     /// <summary>

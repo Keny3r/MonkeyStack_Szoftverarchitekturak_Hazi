@@ -63,6 +63,20 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     internal static extern int GetAwarenessFromDpiAwarenessContext(IntPtr context);
 
+    /// <summary>A szál ideiglenes monitoronként tudatos (PerMonitorV2) kontextusa: ebben a koordináták fizikai pixelek.</summary>
+    internal static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new(-4);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+
+    internal const uint SWP_NOZORDER = 0x0004;
+    internal const uint SWP_NOACTIVATE = 0x0010;
+    internal const uint SWP_NOOWNERZORDER = 0x0200;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+
     /// <summary>Egy ablak bővített stílusának lekérdezése, 32 és 64 bites folyamatban is.</summary>
     internal static long GetWindowExStyle(IntPtr hWnd) =>
         IntPtr.Size == 8 ? GetWindowLongPtr64(hWnd, GWL_EXSTYLE).ToInt64() : GetWindowLong32(hWnd, GWL_EXSTYLE);
