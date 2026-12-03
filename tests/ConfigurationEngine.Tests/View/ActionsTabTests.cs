@@ -33,7 +33,7 @@ public sealed class ActionsTabTests : IDisposable
         await _viewModel.LoadAsync();
 
         Assert.Equal(
-            [KagyloDefaults.PropDropActionId, KagyloDefaults.PoolActionId, KagyloDefaults.SunbatheActionId, KagyloDefaults.HammockActionId],
+            [KagyloDefaults.PropDropActionId, KagyloDefaults.PoolActionId, KagyloDefaults.SunbatheActionId, KagyloDefaults.HammockActionId, KagyloDefaults.JumpActionId],
             Tab.Rows.Select(r => r.Action.Id));
         Assert.False(Row(KagyloDefaults.PoolActionId).IsBoredom);
         Assert.Equal("% esély", Row(KagyloDefaults.PoolActionId).ChanceLabel);

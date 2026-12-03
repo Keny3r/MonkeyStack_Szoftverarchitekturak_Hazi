@@ -23,9 +23,12 @@
                 <Button Margin="0,0,6,0" Padding="10,3" Content="Unatkozás: pálmafás" Command="{Binding HammockSceneCommand}"
                         IsEnabled="{Binding CanRequestScene}" ToolTipService.ShowOnDisabled="True"
                         ToolTip="Inaktivitás 30 perc, és azonnal a függőágyas jelenet (elég széles felület kell hozzá). Csak futó karakterrel használható." />
-                <Button Margin="0,0,18,0" Padding="10,3" Content="Unatkozás: medencés" Command="{Binding SunbatheSceneCommand}"
+                <Button Margin="0,0,6,0" Padding="10,3" Content="Unatkozás: medencés" Command="{Binding SunbatheSceneCommand}"
                         IsEnabled="{Binding CanRequestScene}" ToolTipService.ShowOnDisabled="True"
                         ToolTip="Inaktivitás 30 perc, és azonnal a napozós jelenet. Csak futó karakterrel használható." />
+                <Button Margin="0,0,18,0" Padding="10,3" Content="Ugrás" Command="{Binding JumpCommand}"
+                        IsEnabled="{Binding CanRequestScene}" ToolTipService.ShowOnDisabled="True"
+                        ToolTip="A karakter azonnal átugrik egy elérhető másik ablakra vagy le a tálcára (az esélytől és a szünettől függetlenül). Csak futó karakterrel használható." />
                 <Button Padding="10,3" Content="Mind élő" Command="{Binding ResetAllCommand}"
                         ToolTip="Minden metrika vissza a valódi mérésre" />
             </WrapPanel>

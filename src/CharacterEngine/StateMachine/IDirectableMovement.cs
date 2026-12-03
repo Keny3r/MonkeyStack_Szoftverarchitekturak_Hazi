@@ -12,4 +12,7 @@ public interface IDirectableMovement
 
     /// <inheritdoc cref="IMovementStateMachine.IsAtTarget"/>
     bool IsAtTarget { get; }
+
+    /// <inheritdoc cref="IMovementStateMachine.IsJumping"/>
+    bool IsJumping { get; }
 }

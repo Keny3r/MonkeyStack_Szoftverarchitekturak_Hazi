@@ -41,6 +41,7 @@ public sealed class ActionRowViewModel : EditableItemViewModel
     {
         CharacterActionKind.PropDrop => "Séta indulásakor, az esély szerint",
         CharacterActionKind.Pool => "Tétlenség kezdetén, az esély szerint",
+        CharacterActionKind.Jump => "Séta helyett, az esély szerint, ha van elérhető ablak vagy tálca",
         CharacterActionKind.Sunbathe or CharacterActionKind.Hammock => "Unatkozáskor (felhasználói inaktivitás)",
         _ => "Ismeretlen fajta"
     };
@@ -91,6 +92,7 @@ public sealed class ActionRowViewModel : EditableItemViewModel
         CharacterActionKind.Pool => "úszás",
         CharacterActionKind.Sunbathe => "napozás",
         CharacterActionKind.Hammock => "hintázás",
+        CharacterActionKind.Jump => "nincs szerepe",
         _ => string.Empty
     };
 

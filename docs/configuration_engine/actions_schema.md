@@ -15,7 +15,7 @@ erDiagram
         int Id PK
         text Name
         bool IsEnabled
-        text Kind "PropDrop | Pool | Sunbathe | Hammock"
+        text Kind "PropDrop | Pool | Sunbathe | Hammock | Jump"
         int ChancePercent
         int CooldownSeconds
         int MinDurationSeconds
@@ -37,7 +37,7 @@ erDiagram
 | `Id` | int | automatikus; új, még nem mentett akciónál negatív ideiglenes azonosító ([Ideiglenes azonosítók](./implementation.md#ideiglenes-azonosítók)) |
 | `Name` | text | 1–64 karakter |
 | `IsEnabled` | bool | a kikapcsolt akció tárolódik, de nem indul |
-| `Kind` | enum | `PropDrop`, `Pool`, `Sunbathe`, `Hammock` ([`CharacterActionKind`](../../src/MonkeyStack.Core/Character/CharacterActions.cs)) |
+| `Kind` | enum | `PropDrop`, `Pool`, `Sunbathe`, `Hammock`, `Jump` ([`CharacterActionKind`](../../src/MonkeyStack.Core/Character/CharacterActions.cs)) |
 | `ChancePercent` | int | 0–100: az indulás esélye minden kiváltó pillanatban; unatkozós fajtánál (`Sunbathe`, `Hammock`) a súlya az unatkozós akciók közötti választásban |
 | `InactivityMinutes` | int | unatkozós fajtánál 1–1440: ennyi perc felhasználói inaktivitás után indul ([boredom.md](../character_engine/boredom.md)); más fajtánál nincs szerepe |
 | `CooldownSeconds` | int | 0–3600: a vége után ennyi ideig nem indul újra |
@@ -51,7 +51,7 @@ A fajta **minden kötelező fázisához pontosan egy** sor tartozik ([`Character
 | Fajta | Kötelező fázisok |
 |---|---|
 | `PropDrop` | `Drop`, `Startle`, `Run`, `Sad`, `PickUp`, `Prop`, `EmptyIdle`, `EmptyWalking`, `EmptyFalling`, `EmptyDragging` |
-| `Pool`, `Sunbathe` | `Start`, `Loop`, `End` |
+| `Pool`, `Sunbathe`, `Jump` | `Start`, `Loop`, `End` |
 | `Hammock` | `Start`, `Loop`, `End`, `LeftProp`, `RightProp` |
 
 Az akció törlése a fázisanimációit is törli (`CASCADE`). A forrás viszont nem törölhető, amíg egy akció használja (`RESTRICT`). A konfigurációs ablak Források fülén a „Használja” oszlop ezt `Akció: <név>` formában mutatja.
@@ -72,7 +72,7 @@ Betöltéskor (a [schema.md](./schema.md#validálás) szabályai szerint) a hib�
 
 ### Szállított akciók (migráció)
 
-Az [`AddCharacterActions`](../../src/ConfigurationEngine/Storage/Migrations/) migráció létrehozza a táblákat. Az `AddBoredomActions` hozzáadja az `InactivityMinutes` oszlopot, a 127–134. forrást és a 3–4. akciót. Ezen felül felveszi Kagyló, a szállított vidra karakter forrásait (101–126) és két akcióját, **kikapcsolva** ([`KagyloDefaults`](../../src/ConfigurationEngine/Model/KagyloDefaults.cs)):
+Az [`AddCharacterActions`](../../src/ConfigurationEngine/Storage/Migrations/) migráció létrehozza a táblákat. Az `AddBoredomActions` hozzáadja az `InactivityMinutes` oszlopot, a 127–134. forrást és a 3–4. akciót, az `AddJumpAction` pedig a 135–137. forrást és az 5. akciót. Ezen felül felveszi Kagyló, a szállított vidra karakter forrásait (101–126) és két akcióját, **kikapcsolva** ([`KagyloDefaults`](../../src/ConfigurationEngine/Model/KagyloDefaults.cs)):
 
 | Id | Név | Fajta | Esély | Szünet | Időtartam |
 |---|---|---|---|---|---|
@@ -80,6 +80,7 @@ Az [`AddCharacterActions`](../../src/ConfigurationEngine/Storage/Migrations/) mi
 | 2 | Medencézés | `Pool` | 20 % | 90 s | 6–12 s úszás |
 | 3 | Napozás (unatkozás) | `Sunbathe` | 5 perc inaktivitás, súly 50 | 60 s | 120–180 s |
 | 4 | Függőágy (unatkozás) | `Hammock` | 5 perc inaktivitás, súly 50 | 60 s | 120–180 s |
+| 5 | Ugrás másik ablakra | `Jump` | 25 % | 15 s | nincs szerepe ([jump.md](../character_engine/jump.md)) |
 
 Azért kikapcsolva, mert Kagyló képeit használják, az alapkarakter pedig Mangó. A képek és a bekapcsolás leírása: [kagylo.md](./kagylo.md).
 

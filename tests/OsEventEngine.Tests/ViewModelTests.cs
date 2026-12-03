@@ -48,6 +48,23 @@ public class ViewModelTests
         Assert.Equal(30, service.SimulationController.GetSimulatedValue(Metric.Inactivity));
     }
 
+    [Theory]
+    [InlineData(true, "kérve")]
+    [InlineData(false, "nincs bekapcsolva")]
+    public void JumpButtonRequestsAJumpWithoutTouchingTheMetrics(bool accepts, string message)
+    {
+        using var service = CreateFullService();
+        using var viewModel = new OsMockViewModel(service, Dispatcher.CurrentDispatcher);
+        var trigger = new FakeTrigger(() => SourceMode.Live) { Accepts = accepts };
+        viewModel.ActionTrigger = trigger;
+
+        viewModel.JumpCommand.Execute(null);
+
+        Assert.Equal(1, trigger.JumpRequests);
+        Assert.False(service.IsMockModeEnabled);
+        Assert.Contains(message, viewModel.LastEventText);
+    }
+
     [Fact]
     public void RefusedSceneLeavesInactivityLiveAndTellsWhy()
     {
@@ -88,6 +105,14 @@ public class ViewModelTests
         public List<CharacterActionKind> Requests { get; } = [];
 
         public SourceMode? InactivityModeAtRequest { get; private set; }
+
+        public int JumpRequests { get; private set; }
+
+        public bool RequestJump()
+        {
+            JumpRequests++;
+            return Accepts;
+        }
 
         public bool RequestBoredomScene(CharacterActionKind kind)
         {

@@ -25,6 +25,21 @@ public class MovementStateMachine : IMovementStateMachine
     /// <summary>A függőleges sebesség (pixel / másodperc, lefelé pozitív). Belső állapot, csak esés közben nem nulla.</summary>
     private double _velocityY;
 
+    /// <summary>Ugrás közben (<see cref="MovementDirectiveKind.JumpTo"/>): a vízszintes sebesség, a cél X és a kiinduló platform.</summary>
+    private double _jumpVelocityX;
+
+    /// <inheritdoc cref="_jumpVelocityX"/>
+    private double _jumpTargetX;
+
+    /// <inheritdoc cref="_jumpVelocityX"/>
+    private double _jumpTargetY;
+
+    /// <inheritdoc cref="_jumpVelocityX"/>
+    private PlatformSegment? _jumpOrigin;
+
+    /// <summary>Mióta áll a karakter az elrugaszkodásra várva.</summary>
+    private TimeSpan _jumpWaited;
+
     /// <summary>Mióta tétlen a karakter (az Idle → Walking átmenethez). Minden landoláskor nullázódik.</summary>
     private TimeSpan _idleElapsed;
 
@@ -63,6 +78,9 @@ public class MovementStateMachine : IMovementStateMachine
     /// <summary>Ennyi pixelen belül a karakter elérte a <see cref="MovementDirectiveKind.GoTo"/> célját.</summary>
     private const double TargetTolerance = 0.5;
 
+    /// <summary>Az ugrás íve ennyivel emelkedik a kiindulási és a célpont közül a magasabb fölé (pixel).</summary>
+    public const double JumpClearancePx = 40.0;
+
     /// <summary>
     /// Egyenletes véletlen sétahossz a <see cref="CharacterPhysicsModel.MinWalkDuration"/> –
     /// <see cref="CharacterPhysicsModel.MaxWalkDuration"/> tartományban.
@@ -94,11 +112,15 @@ public class MovementStateMachine : IMovementStateMachine
             }
 
             _directive = value;
+            _jumpWaited = TimeSpan.Zero;
             IsAtTarget = false;
         }
     }
 
     public bool IsAtTarget { get; private set; }
+
+    /// <summary>Ugrás közben van: a <see cref="MovementDirectiveKind.JumpTo"/> elrugaszkodásától a landolásig (vagy megragadásig).</summary>
+    public bool IsJumping => _jumpOrigin is not null;
 
     public void SetPosition(double x, double y)
     {
@@ -163,7 +185,8 @@ public class MovementStateMachine : IMovementStateMachine
         }
 
         // A tálca alá vagy a monitorokon kívülre húzott karakter alatt nincs semmi, ezért örökre esne: a talajra tesszük.
-        if (_physics.FindFallbackGround(X, Y, platforms) is { } ground)
+        // Ugrás felfelé szálló szakaszában ez nem számít (a cél fölötte van).
+        if (!(IsJumping && _velocityY < 0) && _physics.FindFallbackGround(X, Y, platforms) is { } ground)
         {
             X = Math.Clamp(X, ground.LeftX, ground.RightX);
             Land(ground);
@@ -173,9 +196,26 @@ public class MovementStateMachine : IMovementStateMachine
         double previousY = Y;
         var (newY, newVelocity) = _physics.ApplyGravity(Y, _velocityY, deltaTime);
 
-        var landing = _physics.FindLandingPlatform(X, previousY, newY, platforms);
+        // Ugrás: vízszintesen is halad (a cél X-nél megáll, ha a sebességkorlát miatt később ér le), és a kiinduló
+        // platformra nem esik vissza, különben a róla lefelé ugrás az elrugaszkodás helyén végződne.
+        var candidates = platforms;
+        if (_jumpOrigin is { } origin)
+        {
+            double step = _jumpVelocityX * deltaTime.TotalSeconds;
+            X = Math.Abs(_jumpTargetX - X) <= Math.Abs(step) ? _jumpTargetX : X + step;
+            candidates = platforms.Where(p => p != origin).ToList();
+        }
+
+        var landing = _physics.FindLandingPlatform(X, previousY, newY, candidates);
         if (landing is { } platform)
         {
+            // A lépésenkénti (diszkrét) gravitáció miatt az ív néhány pixellel eltérhet: a célplatformon a célpontra érkezik.
+            if (IsJumping && Math.Abs(platform.Y - _jumpTargetY) <= _physics.Settings.SupportTolerancePx &&
+                platform.ContainsX(_jumpTargetX))
+            {
+                X = _jumpTargetX;
+            }
+
             Land(platform);
             return;
         }
@@ -199,6 +239,10 @@ public class MovementStateMachine : IMovementStateMachine
 
             case MovementDirectiveKind.GoTo:
                 StepGoTo(deltaTime, platforms);
+                return;
+
+            case MovementDirectiveKind.JumpTo:
+                StepJumpTo(deltaTime, platforms);
                 return;
         }
 
@@ -228,6 +272,10 @@ public class MovementStateMachine : IMovementStateMachine
 
             case MovementDirectiveKind.GoTo:
                 StepGoTo(deltaTime, platforms);
+                return;
+
+            case MovementDirectiveKind.JumpTo:
+                StepJumpTo(deltaTime, platforms);
                 return;
         }
 
@@ -300,6 +348,47 @@ public class MovementStateMachine : IMovementStateMachine
         State = MovementState.Walking;
     }
 
+    /// <summary>
+    /// A <see cref="MovementDirectiveKind.JumpTo"/> utasítás a talajon: a cél felé fordul, a késleltetés idejéig helyben
+    /// áll, majd elrugaszkodik. Az ív a kiindulási és a célpont közül a magasabb fölé <see cref="JumpClearancePx"/>-szel
+    /// emelkedik; a vízszintes sebesség úgy adódik, hogy a gravitáció mellett a cél talppontra érkezzen.
+    /// </summary>
+    private void StepJumpTo(TimeSpan deltaTime, IReadOnlyList<PlatformSegment> platforms)
+    {
+        if (_physics.FindSupportingPlatform(X, Y, platforms) is not { } platform)
+        {
+            return;
+        }
+
+        State = MovementState.Idle;
+        if (Math.Abs(_directive.TargetX - X) > TargetTolerance)
+        {
+            IsFacingLeft = _directive.TargetX < X;
+        }
+
+        _jumpWaited += deltaTime;
+        if (_jumpWaited < _directive.Delay)
+        {
+            return;
+        }
+
+        double g = _physics.Settings.GravityPxPerSec2;
+        double apexY = Math.Min(Y, _directive.TargetY) - JumpClearancePx;
+        double rise = Y - apexY;
+        double drop = _directive.TargetY - apexY;
+        double flightTime = Math.Sqrt(2 * rise / g) + Math.Sqrt(2 * drop / g);
+
+        _jumpOrigin = platform;
+        _jumpTargetX = _directive.TargetX;
+        _jumpTargetY = _directive.TargetY;
+        _jumpVelocityX = (_directive.TargetX - X) / flightTime;
+        _velocityY = -Math.Sqrt(2 * g * rise);
+        State = MovementState.Falling;
+
+        // Landolás után ne ugorjon újra: az akció dönti el, mi legyen utána.
+        _directive = MovementDirective.Hold;
+    }
+
     private void StopWalking()
     {
         _idleElapsed = TimeSpan.Zero;
@@ -332,6 +421,7 @@ public class MovementStateMachine : IMovementStateMachine
         _grabOffsetX = X - cursorX;
         _grabOffsetY = Y - cursorY;
         _velocityY = 0.0;
+        _jumpOrigin = null;
         State = MovementState.Dragging;
     }
 
@@ -359,6 +449,7 @@ public class MovementStateMachine : IMovementStateMachine
     private void StartFalling()
     {
         _velocityY = 0.0;
+        _jumpOrigin = null;
         State = MovementState.Falling;
     }
 
@@ -366,6 +457,7 @@ public class MovementStateMachine : IMovementStateMachine
     {
         Y = platform.Y;
         _velocityY = 0.0;
+        _jumpOrigin = null;
         _idleElapsed = TimeSpan.Zero;
         State = MovementState.Idle;
     }

@@ -325,6 +325,9 @@ internal sealed class FakeActionProvider : ICharacterActionProvider
     public static CharacterActionDefinition PropDrop(double chance, int min = 5, int max = 5, int cooldownSeconds = 0) =>
         Create("Kagyló", CharacterActionKind.PropDrop, chance, min, max, cooldownSeconds);
 
+    public static CharacterActionDefinition Jump(double chance, int cooldownSeconds = 0) =>
+        Create("Ugrás", CharacterActionKind.Jump, chance, 1, 1, cooldownSeconds);
+
     public static CharacterActionDefinition Sunbathe(double weight = 50, int minutes = 5, int min = 2, int max = 2, int cooldownSeconds = 0) =>
         Create("Napozás", CharacterActionKind.Sunbathe, weight, min, max, cooldownSeconds) with { InactivityMinutes = minutes };
 

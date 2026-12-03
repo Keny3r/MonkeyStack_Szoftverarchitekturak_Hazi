@@ -21,6 +21,8 @@ public class FakeMovementStateMachine : IMovementStateMachine
 
     public bool IsAtTarget { get; set; }
 
+    public bool IsJumping { get; set; }
+
     public MovementInput? LastInput { get; private set; }
 
     public (double X, double Y)? LastSetPosition { get; private set; }

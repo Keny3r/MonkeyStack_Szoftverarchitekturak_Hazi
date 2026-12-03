@@ -67,6 +67,8 @@ public class CharacterPhysicsModel : ICharacterPhysicsModel, IDirectableMovement
 
     public bool IsAtTarget => _stateMachine.IsAtTarget;
 
+    public bool IsJumping => _stateMachine.IsJumping;
+
     /// <summary>
     /// A karakter áthelyezése (pl. a kezdőpozíció beállítása indításkor). A karakter innen esésbe kezd, nulla sebességgel.
     /// </summary>

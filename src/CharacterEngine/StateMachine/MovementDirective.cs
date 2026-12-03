@@ -10,7 +10,13 @@ public enum MovementDirectiveKind
     Hold,
 
     /// <summary>A platformon a cél X felé sétál, és ott megáll (Idle).</summary>
-    GoTo
+    GoTo,
+
+    /// <summary>
+    /// A cél felé fordul, a késleltetés idejéig helyben áll (guggol), majd ívben a cél talppontra ugrik (Falling, amíg
+    /// le nem ér). Elrugaszkodáskor az utasítás <see cref="Hold"/>-ra vált, így landolás után nem ugrik újra.
+    /// </summary>
+    JumpTo
 }
 
 /// <summary>
@@ -22,10 +28,14 @@ public enum MovementDirectiveKind
 /// <param name="Kind">Az utasítás fajtája.</param>
 /// <param name="TargetX">A cél talppont X koordinátája (csak <see cref="MovementDirectiveKind.GoTo"/>).</param>
 /// <param name="SpeedMultiplier">A sétasebesség szorzója (csak <see cref="MovementDirectiveKind.GoTo"/>; pl. futás).</param>
+/// <param name="TargetY">A cél talppont Y koordinátája, azaz a célplatform magassága (csak <see cref="MovementDirectiveKind.JumpTo"/>).</param>
+/// <param name="Delay">Ennyi ideig áll helyben az elrugaszkodás előtt (csak <see cref="MovementDirectiveKind.JumpTo"/>).</param>
 public readonly record struct MovementDirective(
     MovementDirectiveKind Kind,
     double TargetX = 0,
-    double SpeedMultiplier = 1.0)
+    double SpeedMultiplier = 1.0,
+    double TargetY = 0,
+    TimeSpan Delay = default)
 {
     public static MovementDirective Free => new(MovementDirectiveKind.Free);
 
@@ -33,4 +43,7 @@ public readonly record struct MovementDirective(
 
     public static MovementDirective GoTo(double targetX, double speedMultiplier = 1.0) =>
         new(MovementDirectiveKind.GoTo, targetX, speedMultiplier);
+
+    public static MovementDirective JumpTo(double targetX, double targetY, TimeSpan delay = default) =>
+        new(MovementDirectiveKind.JumpTo, targetX, 1.0, targetY, delay);
 }

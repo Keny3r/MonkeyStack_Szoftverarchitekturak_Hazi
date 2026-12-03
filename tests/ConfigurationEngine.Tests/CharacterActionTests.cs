@@ -181,7 +181,7 @@ public sealed class CharacterActionTests : IDisposable
         Assert.Empty(loaded.DroppedItems);
         Assert.All(KagyloDefaults.CreateSources(), s => Assert.Contains(loaded.Data.AnimationSources, x => x.Id == s.Id && x.Path == s.Path));
         Assert.Equal(
-            [KagyloDefaults.PropDropActionId, KagyloDefaults.PoolActionId, KagyloDefaults.SunbatheActionId, KagyloDefaults.HammockActionId],
+            [KagyloDefaults.PropDropActionId, KagyloDefaults.PoolActionId, KagyloDefaults.SunbatheActionId, KagyloDefaults.HammockActionId, KagyloDefaults.JumpActionId],
             loaded.Data.CharacterActions.Select(a => a.Id));
         Assert.All(loaded.Data.CharacterActions, a =>
         {
@@ -243,7 +243,7 @@ public sealed class CharacterActionTests : IDisposable
         var reloaded = (await store.LoadAsync()).Data;
 
         Assert.Equal(
-            [KagyloDefaults.PoolActionId, KagyloDefaults.SunbatheActionId, KagyloDefaults.HammockActionId],
+            [KagyloDefaults.PoolActionId, KagyloDefaults.SunbatheActionId, KagyloDefaults.HammockActionId, KagyloDefaults.JumpActionId],
             reloaded.CharacterActions.Select(a => a.Id));
     }
 

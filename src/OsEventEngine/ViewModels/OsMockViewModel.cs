@@ -32,6 +32,7 @@ internal sealed class OsMockViewModel : ObservableObject, IDisposable
         BoredCommand = Preset(new() { [Metric.Inactivity] = 30 });
         HammockSceneCommand = Scene(CharacterActionKind.Hammock, "Függőágy");
         SunbatheSceneCommand = Scene(CharacterActionKind.Sunbathe, "Napozás");
+        JumpCommand = new RelayCommand(RequestJump);
         ResetAllCommand = new RelayCommand(() =>
         {
             _service.Simulation.ResetAll();
@@ -58,6 +59,9 @@ internal sealed class OsMockViewModel : ObservableObject, IDisposable
 
     /// <summary>„Unatkozás: medencés”: azonnal a napozós jelenet.</summary>
     public ICommand SunbatheSceneCommand { get; }
+
+    /// <summary>„Ugrás”: a karakter azonnal átugrik egy elérhető másik ablakra vagy a tálcára.</summary>
+    public ICommand JumpCommand { get; }
 
     public ICommand ResetAllCommand { get; }
 
@@ -130,6 +134,18 @@ internal sealed class OsMockViewModel : ObservableObject, IDisposable
 
         BoredCommand.Execute(null);
     });
+
+    private void RequestJump()
+    {
+        if (ActionTrigger is not { } trigger)
+        {
+            return;
+        }
+
+        LastEventText = trigger.RequestJump()
+            ? "Ugrás: kérve; amint van elérhető ablak vagy tálca, ugrik (legfeljebb 30 s-ig vár)."
+            : "Ugrás: az akció nincs bekapcsolva (Beállítások → Akciók), vagy a képei nem tölthetők be.";
+    }
 
     private void ShowLastEvent(string name, string value) =>
         _dispatcher.BeginInvoke(() => LastEventText = $"Utolsó esemény: {name} = {value}  ({DateTime.Now:HH:mm:ss.fff})");

@@ -54,6 +54,14 @@ A két unatkozós jelenet ([boredom.md](../character_engine/boredom.md)):
 | `fuggoagy_el` | Függőágy, `End` | 14 | Felébred, kiugrik, a függőágy összetekeredik, porfelhő a fák tövénél |
 | `palma_bal`, `palma_jobb` | Függőágy, `LeftProp`, `RightProp` | 12, 12 | A két pálmafa (külön kellék), a lomb lengedezik; a törzs a kép alján középen |
 
+### Ugrás képei (`v2/actions`)
+
+| Mappa | Fázis | Képkocka | Mit mutat ([jump.md](../character_engine/jump.md)) |
+|---|---|---|---|
+| `ugras_elo` | `Start` | 6 | Két lábról négy lábra ereszkedik, rugóként összenyomódik |
+| `ugras` | `Loop` | 6 | Repül: megnyúlt test, felfelé néző orr |
+| `ugras_le` | `End` | 6 | Landol, összenyomódik, majd két lábra áll |
+
 ---
 
 ### Kagylóra váltás

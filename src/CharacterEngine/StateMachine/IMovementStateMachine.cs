@@ -40,6 +40,9 @@ public interface IMovementStateMachine
     /// </summary>
     bool IsAtTarget { get; }
 
+    /// <summary>Ugrás közben van: a <see cref="MovementDirectiveKind.JumpTo"/> elrugaszkodásától a landolásig (vagy megragadásig).</summary>
+    bool IsJumping { get; }
+
     /// <summary>
     /// A karakter áthelyezése (pl. a kezdőpozíció beállítása indításkor). A karakter innen esésbe kezd, nulla sebességgel;
     /// ha az új pozíció pontosan egy platformon van, a következő lépésben landol.

@@ -47,6 +47,7 @@ Az akció fajtája ([`CharacterActionKind`](../../src/MonkeyStack.Core/Character
 |---|---|---|
 | `PropDrop` (kellék elejtése) | a séta indulása (Idle → Walking) | `Drop` → (kellék nélkül: `EmptyIdle` / `EmptyWalking` / `EmptyFalling` / `EmptyDragging`) → `Startle` → `Run` vagy `Sad` → `PickUp`; a földön fekvő kellék: `Prop` |
 | `Pool` (medence) | a tétlenség kezdete (→ Idle) | `Start` → `Loop` (a beállított ideig) → `End` |
+| `Jump` (ugrás) | a séta indulása (Idle → Walking), a séta helyett | `Start` → `Loop` (repülés) → `End`: [jump.md](./jump.md) |
 | `Sunbathe`, `Hammock` (unatkozás) | a felhasználó legalább `InactivityMinutes` perce inaktív | `Start` → `Loop` → `End` (a függőágynál két pálmafa kellékkel): [boredom.md](./boredom.md) |
 
 Indulási szabályok ([`CharacterActionController`](../../src/CharacterEngine/Actions/CharacterActionController.cs)):

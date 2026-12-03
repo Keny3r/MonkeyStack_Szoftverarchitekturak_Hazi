@@ -24,6 +24,7 @@ public static class KagyloDefaults
     private const int PoolStart = 124, PoolLoop = 125, PoolEnd = 126;
     private const int SunStart = 127, SunLoop = 128, SunEnd = 129;
     private const int HammockStart = 130, HammockLoop = 131, HammockEnd = 132, PalmLeft = 133, PalmRight = 134;
+    private const int JumpCrouch = 135, JumpFlight = 136, JumpLanding = 137;
 
     /// <summary>A kagylóelhagyás akció azonosítója.</summary>
     public const int PropDropActionId = 1;
@@ -36,6 +37,9 @@ public static class KagyloDefaults
 
     /// <summary>Az unatkozós függőágyazás (két pálmafa között) akció azonosítója.</summary>
     public const int HammockActionId = 4;
+
+    /// <summary>Az ugrás (séta helyett egy másik ablakra vagy a tálcára) akció azonosítója.</summary>
+    public const int JumpActionId = 5;
 
     /// <summary>Kagyló összes szállított forrása (képsorozat-mappák), rögzített azonosítóval.</summary>
     public static List<AnimationSource> CreateSources() =>
@@ -74,6 +78,9 @@ public static class KagyloDefaults
         Folder(HammockEnd, "Kagyló v2 – Függőágy vége", "v2/actions/fuggoagy_el"),
         Folder(PalmLeft, "Kagyló – Pálmafa (bal)", "v2/actions/palma_bal"),
         Folder(PalmRight, "Kagyló – Pálmafa (jobb)", "v2/actions/palma_jobb"),
+        Folder(JumpCrouch, "Kagyló v2 – Ugrás (guggol)", "v2/actions/ugras_elo"),
+        Folder(JumpFlight, "Kagyló v2 – Ugrás (repül)", "v2/actions/ugras"),
+        Folder(JumpLanding, "Kagyló v2 – Ugrás (landol)", "v2/actions/ugras_le"),
     ];
 
     /// <summary>Az alapakciók a fázisaik animációival (kikapcsolva).</summary>
@@ -137,6 +144,18 @@ public static class KagyloDefaults
             MaxDurationSeconds = 180,
             InactivityMinutes = 5,
         },
+        new()
+        {
+            Id = JumpActionId,
+            Name = "Ugrás másik ablakra",
+            IsEnabled = false,
+            Kind = CharacterActionKind.Jump,
+            ChancePercent = 25,
+            CooldownSeconds = 15,
+            MinDurationSeconds = 1,
+            MaxDurationSeconds = 1,
+            FramesPerSecond = 12.0,
+        },
     ];
 
     /// <summary>Az alapakciók fázisainak animációi.</summary>
@@ -163,6 +182,9 @@ public static class KagyloDefaults
         Phase(HammockActionId, CharacterActionPhase.End, HammockEnd),
         Phase(HammockActionId, CharacterActionPhase.LeftProp, PalmLeft),
         Phase(HammockActionId, CharacterActionPhase.RightProp, PalmRight),
+        Phase(JumpActionId, CharacterActionPhase.Start, JumpCrouch),
+        Phase(JumpActionId, CharacterActionPhase.Loop, JumpFlight),
+        Phase(JumpActionId, CharacterActionPhase.End, JumpLanding),
     ];
 
     private static AnimationSource Folder(int id, string name, string folder) => new()

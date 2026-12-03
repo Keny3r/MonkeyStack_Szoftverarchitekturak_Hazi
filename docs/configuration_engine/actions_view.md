@@ -14,7 +14,7 @@ Akciónként egy fix sor. Akciót hozzáadni vagy törölni nem lehet, és a fá
 | Bekapcsolva | `IsEnabled` | a kikapcsolt akció megmarad, csak nem indul |
 | Gyakoriság | véletlen akciónál `ChancePercent` (% esély minden kiváltó pillanatban); unatkozós akciónál `InactivityMinutes` (ennyi perc inaktivitás után) és `ChancePercent` mint súly | 0–100; 1–1440 perc |
 | Szünet utána | `CooldownSeconds` | 0–3600 s |
-| Időtartam | `MinDurationSeconds`–`MaxDurationSeconds` (kagyló nélkül / úszás / napozás / hintázás) | 1–600 s, a legrövidebb ≤ a leghosszabb |
+| Időtartam | `MinDurationSeconds`–`MaxDurationSeconds` (kagyló nélkül / úszás / napozás / hintázás; az ugrásnál nincs szerepe) | 1–600 s, a legrövidebb ≤ a leghosszabb |
 
 - A hibák a többi fülhöz hasonlóan a mező alatt és a fül fejlécében jelennek meg („Akciók (1)”). Az „N hiba” felirat ide is navigál ([view.md, „Mezőnkénti hibajelzés”](./view.md)).
 - Az **Alapértékek visszaállítása** gomb a szállított akciók gyakoriságát és időtartamait állítja vissza ([`KagyloDefaults`](../../src/ConfigurationEngine/Model/KagyloDefaults.cs)), a bekapcsolást nem.

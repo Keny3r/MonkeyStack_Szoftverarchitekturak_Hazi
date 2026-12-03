@@ -391,6 +391,27 @@ namespace ConfigurationEngine.Storage.Migrations
                             Name = "Kagyló – Pálmafa (jobb)",
                             Path = "characters/kagylo/v2/actions/palma_jobb",
                             SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 135,
+                            Name = "Kagyló v2 – Ugrás (guggol)",
+                            Path = "characters/kagylo/v2/actions/ugras_elo",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 136,
+                            Name = "Kagyló v2 – Ugrás (repül)",
+                            Path = "characters/kagylo/v2/actions/ugras",
+                            SourceType = "ImageFolder"
+                        },
+                        new
+                        {
+                            Id = 137,
+                            Name = "Kagyló v2 – Ugrás (landol)",
+                            Path = "characters/kagylo/v2/actions/ugras_le",
+                            SourceType = "ImageFolder"
                         });
                 });
 
@@ -670,6 +691,19 @@ namespace ConfigurationEngine.Storage.Migrations
                             MaxDurationSeconds = 180,
                             MinDurationSeconds = 120,
                             Name = "Függőágy (unatkozás)"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            ChancePercent = 25,
+                            CooldownSeconds = 15,
+                            FramesPerSecond = 12.0,
+                            InactivityMinutes = 0,
+                            IsEnabled = false,
+                            Kind = "Jump",
+                            MaxDurationSeconds = 1,
+                            MinDurationSeconds = 1,
+                            Name = "Ugrás másik ablakra"
                         });
                 });
 
@@ -817,6 +851,24 @@ namespace ConfigurationEngine.Storage.Migrations
                             CharacterActionId = 4,
                             Phase = "RightProp",
                             AnimationSourceId = 134
+                        },
+                        new
+                        {
+                            CharacterActionId = 5,
+                            Phase = "Start",
+                            AnimationSourceId = 135
+                        },
+                        new
+                        {
+                            CharacterActionId = 5,
+                            Phase = "Loop",
+                            AnimationSourceId = 136
+                        },
+                        new
+                        {
+                            CharacterActionId = 5,
+                            Phase = "End",
+                            AnimationSourceId = 137
                         });
                 });
 

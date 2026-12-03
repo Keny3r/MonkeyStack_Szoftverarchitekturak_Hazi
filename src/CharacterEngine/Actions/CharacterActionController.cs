@@ -90,6 +90,18 @@ public sealed class CharacterActionController : ICharacterActionTrigger
     public string? ActiveActionName => _running?.Definition.Name;
 
     /// <inheritdoc />
+    public bool RequestJump()
+    {
+        if (_provider.GetActions().All(a => a.Kind != CharacterActionKind.Jump))
+        {
+            return false;
+        }
+
+        Interlocked.Exchange(ref _incomingRequest, (int)CharacterActionKind.Jump);
+        return true;
+    }
+
+    /// <inheritdoc />
     public bool RequestBoredomScene(CharacterActionKind kind)
     {
         if (!CharacterActionPhases.IsBoredom(kind) || _provider.GetActions().All(a => a.Kind != kind))
@@ -151,9 +163,9 @@ public sealed class CharacterActionController : ICharacterActionTrigger
         }
 
         if (_running is null && previous is { } before && before != state && platforms.Count > 0 &&
-            TriggeredKind(state, control) is { } kind)
+            TriggeredKinds(state, control) is { } kinds)
         {
-            TryStart(kind, actions, context);
+            TryStart(kinds, actions, context);
         }
 
         return WithBoredomOverlays(_running?.Frame(context) ?? ActionFrame.None, actions, context);
@@ -178,8 +190,9 @@ public sealed class CharacterActionController : ICharacterActionTrigger
     }
 
     /// <summary>
-    /// A kért jelenet indítása (<see cref="RequestBoredomScene"/>), ha már lehet: a futó akciót megszakítja, a szünetet és
-    /// a súlyt nem nézi. Amíg nem indulhat, a kérés a <see cref="RequestLifetime"/> végéig vár.
+    /// A kért jelenet vagy ugrás indítása (<see cref="RequestBoredomScene"/>, <see cref="RequestJump"/>), ha már lehet: a
+    /// futó akciót megszakítja, a szünetet, a súlyt és az esélyt nem nézi. Amíg nem indulhat (pl. a levegőben van, nincs
+    /// elérhető cél), a kérés a <see cref="RequestLifetime"/> végéig vár.
     /// </summary>
     private bool TryStartRequested(IReadOnlyList<CharacterActionDefinition> actions, ActionContext context)
     {
@@ -202,8 +215,25 @@ public sealed class CharacterActionController : ICharacterActionTrigger
             return false;
         }
 
-        if (context.IsAirborne || context.Platforms.Count == 0 || context.InactivityMinutes is not >= 1 ||
-            !BoredomSceneAction.Fits(action, context))
+        if (context.IsAirborne || context.Platforms.Count == 0 || context.Control.IsJumping)
+        {
+            return false;
+        }
+
+        if (kind == CharacterActionKind.Jump)
+        {
+            if (JumpAction.ChooseTarget(action, context) is null)
+            {
+                return false;
+            }
+
+            _requested = null;
+            Finish(context.Control);
+            _running = JumpAction.TryCreate(action, context);
+            return _running is not null;
+        }
+
+        if (context.InactivityMinutes is not >= 1 || !BoredomSceneAction.Fits(action, context))
         {
             return false;
         }
@@ -251,32 +281,47 @@ public sealed class CharacterActionController : ICharacterActionTrigger
         _running = new BoredomSceneAction(chosen, context);
     }
 
-    /// <summary>A kiváltó állapotváltás fajtája: séta indulása → kellék elejtése, tétlenség kezdete → medence.</summary>
-    private static CharacterActionKind? TriggeredKind(MovementState state, IDirectableMovement control) => state switch
-    {
-        MovementState.Walking when control.Directive.Kind == MovementDirectiveKind.Free => CharacterActionKind.PropDrop,
-        MovementState.Idle when control.Directive.Kind == MovementDirectiveKind.Free => CharacterActionKind.Pool,
-        _ => null
-    };
+    private static readonly CharacterActionKind[] WalkStartKinds = [CharacterActionKind.PropDrop, CharacterActionKind.Jump];
+    private static readonly CharacterActionKind[] IdleStartKinds = [CharacterActionKind.Pool];
 
-    private void TryStart(CharacterActionKind kind, IReadOnlyList<CharacterActionDefinition> actions, ActionContext context)
+    /// <summary>
+    /// A kiváltó állapotváltás fajtái: séta indulása → kellék elejtése vagy ugrás, tétlenség kezdete → medence. A
+    /// csak a karakter saját (nem akció által vezérelt) mozgására vonatkozik.
+    /// </summary>
+    private static CharacterActionKind[]? TriggeredKinds(MovementState state, IDirectableMovement control) =>
+        control.Directive.Kind != MovementDirectiveKind.Free || control.IsJumping ? null : state switch
+        {
+            MovementState.Walking => WalkStartKinds,
+            MovementState.Idle => IdleStartKinds,
+            _ => null
+        };
+
+    /// <summary>
+    /// A kiváltó fajták akciói a konfiguráció sorrendjében: az első, amelyiknek az esély kedvez (és el is indulhat),
+    /// indul. Az ugrás akkor sem indul, ha nincs elérhető cél; ilyenkor a következő akció jön.
+    /// </summary>
+    private void TryStart(CharacterActionKind[] kinds, IReadOnlyList<CharacterActionDefinition> actions, ActionContext context)
     {
         foreach (var action in actions)
         {
-            if (action.Kind != kind || _clock < _availableAt.GetValueOrDefault(action.Id))
+            if (!kinds.Contains(action.Kind) || _clock < _availableAt.GetValueOrDefault(action.Id))
             {
                 continue;
             }
 
             if (_random() * 100.0 < action.ChancePercent)
             {
-                _running = kind switch
+                _running = action.Kind switch
                 {
                     CharacterActionKind.PropDrop => new PropDropAction(action, context),
                     CharacterActionKind.Pool => new PoolAction(action, context),
+                    CharacterActionKind.Jump => JumpAction.TryCreate(action, context),
                     _ => null
                 };
-                return;
+                if (_running is not null)
+                {
+                    return;
+                }
             }
         }
     }
@@ -337,6 +382,160 @@ internal abstract class RunningAction(CharacterActionDefinition definition)
 }
 
 /// <summary>
+/// Ugrás: séta helyett kiválaszt egy elérhető másik felületet (ablak teteje vagy a tálca), leguggol (egyszer), átrepül
+/// (ismétlődik, amíg a levegőben van), és landol (egyszer). Ha megfogják, a jelenet megszakad. A repülést az állapotgép
+/// végzi (<see cref="MovementDirectiveKind.JumpTo"/>), a guggolás ideje az elrugaszkodás késleltetése.
+/// </summary>
+/// <remarks>
+/// Elérhető cél (a karakter <c>w</c> szélességéhez és <c>h</c> magasságához mérve):
+/// <list type="bullet">
+///   <item>nem az a felület, amelyen áll, és legalább <see cref="MinTargetWidthRatio"/> · <c>w</c> széles;</item>
+///   <item>legfeljebb <see cref="MaxRiseRatio"/> · <c>h</c>-val van feljebb (lefelé bármennyit ugrik, pl. a tálcára);</item>
+///   <item>a landolási pont legfeljebb <see cref="MaxSideRatio"/> · <c>w</c>-re van oldalra;</item>
+///   <item>ha alatta van a kiinduló felületnek, a landolási pont annak szélén kívül esik (különben a kiinduló ablak útban
+///   lenne).</item>
+/// </list>
+/// A landolási pont a célon a karakterhez legközelebbi hely, a széltől fél szélességnyire; a lejjebb lévő, átfedő célnál
+/// a kiinduló felület valamelyik széle mögött. Több cél közül véletlenszerűen választ.
+/// </remarks>
+internal sealed class JumpAction : RunningAction
+{
+    public const double MaxRiseRatio = 2.5;
+    public const double MaxSideRatio = 4.0;
+    public const double MinTargetWidthRatio = 0.8;
+
+    private enum Stage { Crouching, Flying, Landing }
+
+    private Stage _stage = Stage.Crouching;
+    private OneShot _oneShot;
+
+    private JumpAction(CharacterActionDefinition definition, ActionContext context, (double X, double Y) target)
+        : base(definition)
+    {
+        var crouch = context.Animation(definition, CharacterActionPhase.Start);
+        _oneShot = new OneShot(crouch, context.Provider);
+        context.Control.Directive = MovementDirective.JumpTo(target.X, target.Y, OneShot.Length(crouch));
+        Target = target;
+    }
+
+    /// <summary>A választott landolási pont.</summary>
+    public (double X, double Y) Target { get; }
+
+    /// <summary>Elindítja az ugrást, ha van elérhető cél; különben <c>null</c>.</summary>
+    public static JumpAction? TryCreate(CharacterActionDefinition definition, ActionContext context) =>
+        ChooseTarget(definition, context) is { } target ? new JumpAction(definition, context, target) : null;
+
+    /// <summary>Az elérhető célok közül egy véletlenszerű landolási pont; <c>null</c>, ha nincs.</summary>
+    internal static (double X, double Y)? ChooseTarget(CharacterActionDefinition definition, ActionContext context)
+    {
+        if (context.Physics.FindSupportingPlatform(context.Body.X, context.Body.Y, context.Platforms) is not { } origin)
+        {
+            return null;
+        }
+
+        var loop = context.Animation(definition, CharacterActionPhase.Loop);
+        double w = loop.GetWidth() > 0 ? loop.GetWidth() : 100;
+        double h = loop.GetHeight() > 0 ? loop.GetHeight() : 100;
+        double x = context.Body.X;
+
+        var targets = new List<(double X, double Y)>();
+        foreach (var platform in context.Platforms)
+        {
+            if (platform == origin || platform.RightX - platform.LeftX < MinTargetWidthRatio * w)
+            {
+                continue;
+            }
+
+            double rise = origin.Y - platform.Y;
+            if (rise > MaxRiseRatio * h)
+            {
+                continue;
+            }
+
+            if (LandingX(platform, origin, x, w, below: rise < 0) is { } landingX && Math.Abs(landingX - x) <= MaxSideRatio * w)
+            {
+                targets.Add((landingX, platform.Y));
+            }
+        }
+
+        return targets.Count == 0 ? null : targets[Math.Min(targets.Count - 1, (int)(context.Random() * targets.Count))];
+    }
+
+    private static double? LandingX(PlatformSegment target, PlatformSegment origin, double x, double w, bool below)
+    {
+        double left = target.LeftX + Math.Min(w / 2, (target.RightX - target.LeftX) / 2);
+        double right = target.RightX - Math.Min(w / 2, (target.RightX - target.LeftX) / 2);
+        double nearest = Math.Clamp(x, left, right);
+        if (!below || nearest < origin.LeftX - (w / 2) || nearest > origin.RightX + (w / 2))
+        {
+            return nearest;
+        }
+
+        // A kiinduló felület alatt: valamelyik széle mögé ugrik, a közelebbi felé.
+        double beforeLeft = Math.Min(origin.LeftX - (w / 2), right);
+        double afterRight = Math.Max(origin.RightX + (w / 2), left);
+        var options = new List<double>();
+        if (beforeLeft >= left && beforeLeft < origin.LeftX - (w / 2) + 1e-9)
+        {
+            options.Add(beforeLeft);
+        }
+
+        if (afterRight <= right && afterRight > origin.RightX + (w / 2) - 1e-9)
+        {
+            options.Add(afterRight);
+        }
+
+        return options.Count == 0 ? null : options.MinBy(o => Math.Abs(o - x));
+    }
+
+    public override bool Step(ActionContext context)
+    {
+        if (context.Body.State == MovementState.Dragging)
+        {
+            return false;
+        }
+
+        switch (_stage)
+        {
+            case Stage.Crouching:
+                _oneShot.Advance(context.DeltaTime);
+                if (context.Control.IsJumping)
+                {
+                    _stage = Stage.Flying;
+                    context.Provider.RestartAnimation(context.Animation(Definition, CharacterActionPhase.Loop));
+                }
+                else if (context.IsAirborne)
+                {
+                    return false; // elrugaszkodás előtt eltűnt alóla az ablak
+                }
+
+                break;
+
+            case Stage.Flying when !context.Control.IsJumping && !context.IsAirborne:
+                _stage = Stage.Landing;
+                context.Control.Directive = MovementDirective.Hold;
+                _oneShot = new OneShot(context.Animation(Definition, CharacterActionPhase.End), context.Provider);
+                break;
+
+            case Stage.Landing when context.IsAirborne:
+                return false;
+
+            case Stage.Landing when _oneShot.Advance(context.DeltaTime):
+                return false;
+        }
+
+        return true;
+    }
+
+    public override ActionFrame Frame(ActionContext context) => new(context.Animation(Definition, _stage switch
+    {
+        Stage.Crouching => CharacterActionPhase.Start,
+        Stage.Flying => CharacterActionPhase.Loop,
+        _ => CharacterActionPhase.End
+    }));
+}
+
+/// <summary>
 /// Egy egyszer lejátszódó fázis órája: a fázis elején az animációt az első képkockától indítja, és a fázis akkor ér
 /// véget, amikor az utolsó képkocka is látszott (fél képkockával előbb, hogy a loopoló animáció ne ugorjon vissza).
 /// </summary>
@@ -348,9 +547,15 @@ internal sealed class OneShot
     public OneShot(IAnimation animation, ICharacterActionProvider provider)
     {
         provider.RestartAnimation(animation);
+        _remaining = Length(animation);
+    }
+
+    /// <summary>Egy egyszer lejátszódó fázis hossza: az utolsó képkocka közepéig (legalább 100 ms).</summary>
+    public static TimeSpan Length(IAnimation animation)
+    {
         double fps = animation.FramesPerSecond > 0 ? animation.FramesPerSecond : 10.0;
         var length = TimeSpan.FromSeconds((Math.Max(1, animation.FrameCount) - 0.5) / fps);
-        _remaining = length < MinimumLength ? MinimumLength : length;
+        return length < MinimumLength ? MinimumLength : length;
     }
 
     /// <summary>Lépteti az órát; igaz, ha a fázis véget ért.</summary>

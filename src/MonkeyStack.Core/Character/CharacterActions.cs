@@ -28,7 +28,13 @@ public enum CharacterActionKind
     /// Unatkozás: két pálmafa közé (két külön kellék) kifeszít egy függőágyat, és hintázik benne. Felhasználói
     /// aktivitásra véget ér.
     /// </summary>
-    Hammock
+    Hammock,
+
+    /// <summary>
+    /// Séta helyett átugrik egy másik elérhető ablak tetejére, vagy le a tálcára (leguggol, repül, landol). Ha nincs
+    /// elérhető cél, a szokásos módon sétál.
+    /// </summary>
+    Jump
 }
 
 /// <summary>Egy akció fázisa: ehhez rendel a konfiguráció egy-egy animációt.</summary>
@@ -117,7 +123,7 @@ public static class CharacterActionPhases
     public static IReadOnlyList<CharacterActionPhase> For(CharacterActionKind kind) => kind switch
     {
         CharacterActionKind.PropDrop => PropDropPhases,
-        CharacterActionKind.Pool or CharacterActionKind.Sunbathe => PoolPhases,
+        CharacterActionKind.Pool or CharacterActionKind.Sunbathe or CharacterActionKind.Jump => PoolPhases,
         CharacterActionKind.Hammock => HammockPhases,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
@@ -148,7 +154,8 @@ public static class CharacterActionPhases
 /// <param name="Kind">Az akció fajtája (a fázisok sorrendje).</param>
 /// <param name="ChancePercent">
 /// Az indulás esélye minden alkalommal, amikor a karakter a fajta kiváltó állapotába lép
-/// (<see cref="CharacterActionKind.PropDrop"/>: séta indulása, <see cref="CharacterActionKind.Pool"/>: tétlenség kezdete).
+/// (<see cref="CharacterActionKind.PropDrop"/> és <see cref="CharacterActionKind.Jump"/>: séta indulása,
+/// <see cref="CharacterActionKind.Pool"/>: tétlenség kezdete).
 /// Unatkozós fajtánál (<see cref="CharacterActionPhases.IsBoredom"/>) a súlya: az unatkozós akciók közül ennek arányában
 /// választ.
 /// </param>
