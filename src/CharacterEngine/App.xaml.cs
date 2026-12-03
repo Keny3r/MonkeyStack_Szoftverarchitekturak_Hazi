@@ -3,6 +3,9 @@ using CharacterEngine.Actions;
 using CharacterEngine.Rendering;
 using CharacterEngine.Windowing;
 using ConfigurationEngine;
+using ConfigurationEngine.Media;
+using ConfigurationEngine.Storage;
+using ConfigurationEngine.Validation;
 using MonkeyStack.Core.Character;
 using MonkeyStack.Core.Configuration;
 using MonkeyStack.Core.Events;
@@ -57,9 +60,17 @@ public partial class App : Application
     /// </summary>
     private readonly ConfigurationService _configurationService;
 
+    /// <summary>Az alkalmazás konfigurációs adatbázisa; a main ágétól (<c>MonkeyStack\config.db</c>) független.</summary>
+    public static string DatabasePath { get; } = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonkeyStack", "Kagylo", "config.db");
+
     public App()
     {
-        _configurationService = new ConfigurationService(SharedFrameLoop);
+        // Saját adatbázis (%LOCALAPPDATA%\MonkeyStack\Kagylo\config.db), hogy a main ág alapértelmezett adatbázisát a
+        // vidra akciói és forrásai ne írják át (docs/single_exe.md).
+        var mediaValidator = new MediaValidator();
+        var store = new SqliteConfigurationStore(DatabasePath, mediaValidator: mediaValidator);
+        _configurationService = new ConfigurationService(store, new FrameLoader(), mediaValidator, SharedFrameLoop);
         SharedConfigurationService = _configurationService;
         SharedFrameLoop.Start();
         SharedOsMonitorService = new OsEventMonitorService(SharedOsEventNotifier);

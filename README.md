@@ -122,4 +122,5 @@ Az operációs rendszerben futó ablakok felső éle/fejléce, amelyet a program
 
 [Áttekintés](./docs/components.md)
 [MVC architektúra és közös modell terv](./docs/mvc_architecture.md)
+[Futtatás egyetlen exe-ből](./docs/single_exe.md)
 
