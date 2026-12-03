@@ -14,6 +14,9 @@
     <UseWPF>true</UseWPF>
     <!-- A tálcaikonhoz (NotifyIcon); a WPF-ben nincs ilyen vezérlő. -->
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- Az exe neve és ikonja (a kis vidra): az asztali parancsikonon és az Intézőben is ez látszik (docs/single_exe.md). -->
+    <AssemblyName>ScreenMate</AssemblyName>
+    <ApplicationIcon>ScreenMate.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

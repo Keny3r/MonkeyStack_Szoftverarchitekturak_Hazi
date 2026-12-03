@@ -95,12 +95,12 @@ public partial class App : Application
 
         // Az alkalmazás egyetlen belépési pontja: az overlay ablak nincs a tálcán, és nem kap fókuszt. A kilépés csak
         // innen indul (az App.xaml-ben ShutdownMode="OnExplicitShutdown").
-        // Az ikon a karakter egy szállított képkockája (a Konfigurációs motor assets mappájából), hogy a tálcán felismerhető legyen.
+        // Az ikon a kis vidra (Kagyló) egy szállított képkockája (a Konfigurációs motor assets mappájából), hogy a tálcán felismerhető legyen.
         _trayMenu = new TrayMenu(
             openSettings: () => OpenConfigurationWindow(),
             openOsTest: () => OpenOsEventWindow(),
             exit: ExitApplication,
-            iconImagePath: System.IO.Path.Combine(AppContext.BaseDirectory, "assets", "movement", "idle", "frame1.png"));
+            iconImagePath: System.IO.Path.Combine(AppContext.BaseDirectory, "assets", "characters", "kagylo", "v2", "idle", "frame1.png"));
         _trayMenu.Show();
         _trayMenu.ShowStartupHint();
 

@@ -13,11 +13,11 @@ A repó gyökeréből:
 dotnet publish src/CharacterEngine -p:PublishProfile=SingleExe
 ```
 
-Az eredmény: `publish\CharacterEngine.exe` (kb. 80 MB, a `publish` mappa nincs verziókezelve). A beállítások a
+Az eredmény: `publish\ScreenMate.exe` (kb. 80 MB, a `publish` mappa nincs verziókezelve). A beállítások a
 [SingleExe.pubxml](../src/CharacterEngine/Properties/PublishProfiles/SingleExe.pubxml) profilban vannak: `win-x64`,
 önálló (self-contained), egyfájlos, a tartalomfájlok és a natív könyvtárak is az exe-be kerülnek.
 
-Az exe bárhová másolható. Induláskor a beágyazott fájlok a `%TEMP%\.net\CharacterEngine\` mappába csomagolódnak ki,
+Az exe bárhová másolható. Induláskor a beágyazott fájlok a `%TEMP%\.net\ScreenMate\` mappába csomagolódnak ki,
 ezért a relatív forrásútvonalak ([Animációs forrás](../README.md#animációs-forrás)) ugyanúgy működnek, mint fejlesztés
 közben.
 
@@ -33,3 +33,10 @@ Ezen az ágon az alkalmazás saját konfigurációs adatbázist használ: `%LOCA
 forrásai olyan táblákat és sorokat adnak hozzá, amelyeket a main ág nem ismer (lásd
 [actions_schema.md](configuration_engine/actions_schema.md)). Ha a fájl nem létezik, az első indításkor az
 alapértelmezett adatokkal jön létre.
+
+## Ikon és parancsikon
+
+Az exe neve `ScreenMate.exe`, az ikonja a kis vidra
+([ScreenMate.ico](../src/CharacterEngine/ScreenMate.ico), 16–256 px; a kis méreteken csak a feje látszik, hogy felismerhető
+maradjon). Az ikon az exe-be van fordítva, ezért az asztalra küldött parancsikonon (jobb klikk → *Küldés* → *Asztal
+(parancsikon létrehozása)*) és a tálcán is ez látszik. A tálcaikon a vidra egy képkockája.
