@@ -31,6 +31,16 @@ public partial class MainWindow : Window
         set => _viewModel.ActionTrigger = value;
     }
 
+    /// <summary>
+    /// A karácsonyi mód kérései a „Hógolyó” és a „Havazás” gombhoz (docs/character_engine/christmas.md); a host állítja be.
+    /// Nélküle a két gomb nem használható.
+    /// </summary>
+    public IChristmasTrigger? ChristmasTrigger
+    {
+        get => _viewModel.ChristmasTrigger;
+        set => _viewModel.ChristmasTrigger = value;
+    }
+
     public MainWindow()
         : this(null)
     {

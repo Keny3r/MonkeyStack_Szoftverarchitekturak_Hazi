@@ -1,6 +1,7 @@
 using System.Windows;
 using CharacterEngine.Actions;
 using CharacterEngine.Rendering;
+using CharacterEngine.Seasonal;
 using CharacterEngine.Windowing;
 using ConfigurationEngine;
 using ConfigurationEngine.Media;
@@ -37,6 +38,12 @@ public partial class App : Application
     /// (docs/character_engine/actions.md).
     /// </summary>
     public CharacterActionController SharedActionController { get; }
+
+    /// <summary>
+    /// A karácsonyi mód (december–január: mikulássapka, havazás, hógolyós jelenet); a <see cref="RenderManager"/> kapja meg
+    /// (docs/character_engine/christmas.md).
+    /// </summary>
+    public ChristmasDirector SharedChristmasDirector { get; } = ChristmasDirector.CreateDefault();
 
     /// <summary>
     /// A fizika konkrét típusként a kezdőpozíció beállításához (<see cref="CharacterPhysicsModel.SetPosition"/>).
@@ -141,7 +148,8 @@ public partial class App : Application
             mainWindow.Renderer,
             platforms,
             _overlayHost.GetInput,
-            SharedActionController);
+            SharedActionController,
+            SharedChristmasDirector);
         _renderManager.AttachToRendering(_overlayHost.Canvas);
         _renderManager.AttachToFrameLoop(SharedFrameLoop);
 
@@ -195,7 +203,11 @@ public partial class App : Application
             return open;
         }
 
-        var window = new OsEventEngine.MainWindow(SharedOsMonitorService) { ActionTrigger = SharedActionController };
+        var window = new OsEventEngine.MainWindow(SharedOsMonitorService)
+        {
+            ActionTrigger = SharedActionController,
+            ChristmasTrigger = SharedChristmasDirector,
+        };
         window.Closed += (_, _) => _osEventWindow = null;
         _osEventWindow = window;
         window.Show();

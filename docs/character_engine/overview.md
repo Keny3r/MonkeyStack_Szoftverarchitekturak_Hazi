@@ -30,4 +30,5 @@ A karakter overlay logikája.
 - [Akciók és a séta utáni megállás](./actions.md)
 - [Unatkozós jelenetek (napozás, függőágy)](./boredom.md)
 - [Unatkozós jelenetek kérése az OS Mock View-ból](./boredom_test_buttons.md)
+- [Karácsonyi mód (mikulássapka, havazás, hógolyó)](./christmas.md)
 - [Ugrás másik ablakra](./jump.md)

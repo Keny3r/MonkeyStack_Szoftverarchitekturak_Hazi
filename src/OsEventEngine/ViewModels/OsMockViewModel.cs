@@ -17,6 +17,7 @@ internal sealed class OsMockViewModel : ObservableObject, IDisposable
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _timer;
     private ICharacterActionTrigger? _actionTrigger;
+    private IChristmasTrigger? _christmasTrigger;
     private string _statusText = string.Empty;
     private string _lastEventText = "Utolsó esemény: –";
 
@@ -33,6 +34,8 @@ internal sealed class OsMockViewModel : ObservableObject, IDisposable
         HammockSceneCommand = Scene(CharacterActionKind.Hammock, "Függőágy");
         SunbatheSceneCommand = Scene(CharacterActionKind.Sunbathe, "Napozás");
         JumpCommand = new RelayCommand(RequestJump);
+        SnowballCommand = new RelayCommand(() => Christmas("Hógolyó", t => t.RequestSnowballScene()));
+        SnowfallCommand = new RelayCommand(() => Christmas("Havazás", t => t.RequestSnowfall()));
         ResetAllCommand = new RelayCommand(() =>
         {
             _service.Simulation.ResetAll();
@@ -64,6 +67,27 @@ internal sealed class OsMockViewModel : ObservableObject, IDisposable
     public ICommand JumpCommand { get; }
 
     public ICommand ResetAllCommand { get; }
+
+    /// <summary>„Hógolyó”: azonnal a karácsonyi hógolyós jelenet.</summary>
+    public ICommand SnowballCommand { get; }
+
+    /// <summary>„Havazás”: azonnal enyhe havazás.</summary>
+    public ICommand SnowfallCommand { get; }
+
+    /// <summary>A karakter karácsonyi módja, amelytől a hógolyó és a havazás kérhető; a host állítja be.</summary>
+    public IChristmasTrigger? ChristmasTrigger
+    {
+        get => _christmasTrigger;
+        set
+        {
+            if (SetProperty(ref _christmasTrigger, value))
+            {
+                OnPropertyChanged(nameof(CanRequestChristmas));
+            }
+        }
+    }
+
+    public bool CanRequestChristmas => _christmasTrigger is not null;
 
     /// <summary>A karakter, amelytől a jelenetek kérhetők; a host állítja be, önálló futásnál nincs.</summary>
     public ICharacterActionTrigger? ActionTrigger
@@ -145,6 +169,19 @@ internal sealed class OsMockViewModel : ObservableObject, IDisposable
         LastEventText = trigger.RequestJump()
             ? "Ugrás: kérve; amint van elérhető ablak vagy tálca, ugrik (legfeljebb 30 s-ig vár)."
             : "Ugrás: az akció nincs bekapcsolva (Beállítások → Akciók), vagy a képei nem tölthetők be.";
+    }
+
+    private void Christmas(string name, Action<IChristmasTrigger> request)
+    {
+        if (ChristmasTrigger is not { } trigger)
+        {
+            return;
+        }
+
+        request(trigger);
+        LastEventText = trigger.IsChristmasSeason
+            ? $"{name}: kérve ({DateTime.Now:HH:mm:ss})."
+            : $"{name}: kérve ({DateTime.Now:HH:mm:ss}). Most nincs karácsonyi időszak, ezért sapka nem lesz.";
     }
 
     private void ShowLastEvent(string name, string value) =>

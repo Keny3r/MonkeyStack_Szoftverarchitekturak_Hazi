@@ -17,6 +17,7 @@ using MonkeyStack.Core.Animation;
 /// <param name="Props">
 /// A karaktertől külön, a saját helyükön rajzolt kellékek (pl. egy akció közben elejtett kagyló); <c>null</c>: nincs.
 /// </param>
+/// <param name="Christmas">A karácsonyi mód megjelenése (sapka, havazás, hógolyó); <c>null</c>: nincs karácsonyi mód.</param>
 public sealed record CharacterRenderSnapshot(
     double X,
     double Y,
@@ -24,7 +25,8 @@ public sealed record CharacterRenderSnapshot(
     IAnimation? MovementAnimation,
     IReadOnlyList<IAnimation> OverlayAnimations,
     bool IsVisible = true,
-    IReadOnlyList<PropRenderItem>? Props = null)
+    IReadOnlyList<PropRenderItem>? Props = null,
+    Seasonal.ChristmasFrame? Christmas = null)
 {
     /// <summary>
     /// Üres, nem megjelenítendő pillanatkép (kezdeti állapot, amíg az első szimulációs lépés le nem fut).

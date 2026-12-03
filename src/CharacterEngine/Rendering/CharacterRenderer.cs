@@ -22,6 +22,7 @@ public class CharacterRenderer : ICharacterRenderer
     private Canvas? _propLayer;
     private Canvas? _movementLayer;
     private Canvas? _overlayLayer;
+    private ChristmasRenderer? _christmas;
 
     // A rétegek WPF elemek, ezért első használatkor (a UI szálon) jönnek létre, nem a konstruktorban:
     // a renderelőt a RenderManager bármelyik szálon példányosíthatja.
@@ -96,10 +97,17 @@ public class CharacterRenderer : ICharacterRenderer
         }
 
         HideInactive(_propViews, activeProps);
+
+        // A karácsonyi mód (docs/character_engine/christmas.md) saját rétegekre rajzol; csak akkor jön létre, ha van mit.
+        if (snapshot.Christmas is not null || _christmas is not null)
+        {
+            (_christmas ??= new ChristmasRenderer()).Render(targetCanvas, snapshot.Christmas);
+        }
     }
 
     public void HideAll()
     {
+        _christmas?.Hide();
         foreach (var view in _movementViews.Values.Concat(_overlayViews.Values).Concat(_propViews.Values))
         {
             view.Hide();
@@ -116,6 +124,7 @@ public class CharacterRenderer : ICharacterRenderer
         _movementViews.Clear();
         _overlayViews.Clear();
         _propViews.Clear();
+        _christmas?.Detach();
 
         if (_targetCanvas is not null)
         {

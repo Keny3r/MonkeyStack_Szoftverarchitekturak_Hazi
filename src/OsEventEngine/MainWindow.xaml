@@ -29,8 +29,14 @@
                 <Button Margin="0,0,18,0" Padding="10,3" Content="Ugrás" Command="{Binding JumpCommand}"
                         IsEnabled="{Binding CanRequestScene}" ToolTipService.ShowOnDisabled="True"
                         ToolTip="A karakter azonnal átugrik egy elérhető másik ablakra vagy le a tálcára (az esélytől és a szünettől függetlenül). Csak futó karakterrel használható." />
-                <Button Padding="10,3" Content="Mind élő" Command="{Binding ResetAllCommand}"
+                <Button Margin="0,0,18,0" Padding="10,3" Content="Mind élő" Command="{Binding ResetAllCommand}"
                         ToolTip="Minden metrika vissza a valódi mérésre" />
+                <Button Margin="0,0,6,0" Padding="10,3" Content="Hógolyó" Command="{Binding SnowballCommand}"
+                        IsEnabled="{Binding CanRequestChristmas}" ToolTipService.ShowOnDisabled="True"
+                        ToolTip="Karácsonyi mód: hóvihar, hógolyógyúrás és dobás a képernyő közepe felé. Csak futó karakterrel használható." />
+                <Button Padding="10,3" Content="Havazás" Command="{Binding SnowfallCommand}"
+                        IsEnabled="{Binding CanRequestChristmas}" ToolTipService.ShowOnDisabled="True"
+                        ToolTip="Karácsonyi mód: egy percig enyhe havazás. Csak futó karakterrel használható." />
             </WrapPanel>
             <TextBlock Margin="0,8,0,0" FontFamily="Consolas" Text="{Binding LastEventText}" />
         </StackPanel>
